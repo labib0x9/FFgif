@@ -13,16 +13,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/labib0x9/ffgif/internal/security/jwt"
+	"github.com/labib0x9/ffgif/internal/security/password"
+
+	"github.com/labib0x9/ffgif/internal/httpx"
+	"github.com/labib0x9/ffgif/internal/static"
+
+	"github.com/labib0x9/ffgif/internal/share"
+
+	"github.com/labib0x9/ffgif/internal/media"
+
+	"github.com/labib0x9/ffgif/internal/account"
+
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/labib0x9/ffgif/config"
-	authapp "github.com/labib0x9/ffgif/internal/app/auth"
-	mediaapp "github.com/labib0x9/ffgif/internal/app/media"
-	shareapp "github.com/labib0x9/ffgif/internal/app/share"
-	userapp "github.com/labib0x9/ffgif/internal/app/user"
-	domainauth "github.com/labib0x9/ffgif/internal/domain/auth"
-	domainmedia "github.com/labib0x9/ffgif/internal/domain/media"
-	domainuser "github.com/labib0x9/ffgif/internal/domain/user"
 	"github.com/labib0x9/ffgif/internal/infra/ffmpeg"
 	minioinfra "github.com/labib0x9/ffgif/internal/infra/minio"
 	postgresinfra "github.com/labib0x9/ffgif/internal/infra/postgres"
@@ -30,14 +35,6 @@ import (
 	redisinfra "github.com/labib0x9/ffgif/internal/infra/redis"
 	"github.com/labib0x9/ffgif/internal/infra/redis/cache"
 	ratelimitter "github.com/labib0x9/ffgif/internal/infra/redis/rate_limiter"
-	authhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/auth"
-	mediahandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/media"
-	sharehandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/share"
-	"github.com/labib0x9/ffgif/internal/transport/http/handlers/static"
-	userhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/user"
-	"github.com/labib0x9/ffgif/internal/transport/http/middleware"
-	jwtpkg "github.com/labib0x9/ffgif/pkg/jwt"
-	"github.com/labib0x9/ffgif/pkg/password"
 	minioClientPkg "github.com/minio/minio-go/v7"
 )
 
@@ -140,20 +137,23 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	_ = minioinfra.Setup(minioClient, cfg.Minio)
 
 	// 5. Connect to real RabbitMQ
-	rmq := rabbitmqinfra.NewRabbitMQ(cfg.RabbitMq)
+	rmq, err := rabbitmqinfra.NewRabbitMQ(cfg.RabbitMq)
+	if err != nil {
+		t.Skipf("rabbitmq not reachable: %v", err)
+	}
 	defer rmq.Close()
 	_ = rabbitmqinfra.Setup(rmq, cfg.Minio)
 
 	// 6. Real Repositories
-	authRepo := postgresinfra.NewAuthRepository(dbConn)
-	userRepo := postgresinfra.NewUserRepository(dbConn)
-	verifierRepo := postgresinfra.NewVerifierRepo(dbConn)
-	reseterRepo := postgresinfra.NewReseterRepo(dbConn)
-	quotaRepo := postgresinfra.NewQuotaRepository(dbConn)
-	lastUploadRepo := postgresinfra.NewLastVideoRepository(dbConn)
-	gifRepo := postgresinfra.NewGifRepository(dbConn)
-	shareRepo := postgresinfra.NewShareRepository(dbConn)
-	jobRepo := postgresinfra.NewJobRepository(dbConn)
+	authRepo := account.NewAuthRepository(dbConn)
+	userRepo := account.NewUserRepository(dbConn)
+	verifierRepo := account.NewVerifierRepo(dbConn)
+	reseterRepo := account.NewReseterRepo(dbConn)
+	quotaRepo := account.NewQuotaRepository(dbConn)
+	lastUploadRepo := media.NewLastVideoRepository(dbConn)
+	gifRepo := media.NewGifRepository(dbConn)
+	shareRepo := share.NewShareRepository(dbConn)
+	jobRepo := media.NewJobRepository(dbConn)
 	txManager := postgresinfra.NewTxManager(dbConn)
 
 	storageRepo := minioinfra.NewStorageRepository(minioClient, minioPublicClient, cfg.Minio)
@@ -161,29 +161,29 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	limiterRepo := ratelimitter.NewRateLimiter(redisClient)
 	ffmpegProcessor := ffmpeg.NewFmeg(storageRepo)
 
-	jwtProvider := jwtpkg.NewJwt(cfg.JwtSecret)
+	jwtProvider := jwt.NewJwt(cfg.JwtSecret)
 	hasher := password.NewHasher(cfg.HashPepper, cfg.BcryptCost)
-	middlewares := middleware.NewMiddlewares(cfg, cacheRepo, *jwtProvider)
+	middlewares := httpx.NewMiddlewares(cfg, cacheRepo, *jwtProvider)
 	val := validator.New()
 
 	// 7. Real App Services
-	authService := authapp.NewService(authRepo, verifierRepo, userRepo, reseterRepo, quotaRepo, cacheRepo, rmq, *jwtProvider, *hasher, txManager)
-	mediaService := mediaapp.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, txManager, rmq, cacheRepo, ffmpegProcessor, cfg)
-	shareService := shareapp.NewService(authRepo, gifRepo, shareRepo, storageRepo, rmq)
-	userService := userapp.NewService(userRepo, quotaRepo, authRepo, txManager, *hasher)
+	authService := account.NewAuthService(authRepo, verifierRepo, userRepo, reseterRepo, quotaRepo, cacheRepo, rmq, *jwtProvider, *hasher, txManager)
+	mediaService := media.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, txManager, rmq, cacheRepo, ffmpegProcessor, cfg)
+	shareService := share.NewService(authRepo, gifRepo, shareRepo, storageRepo, rmq)
+	userService := account.NewUserService(userRepo, quotaRepo, authRepo, txManager, *hasher)
 
 	// 8. Real Handlers & Routing
-	authH := authhandler.NewHandler(authService, middlewares, val)
-	mediaH := mediahandler.NewHandler(mediaService, middlewares, val)
-	shareH := sharehandler.NewHandler(shareService, middlewares, val)
-	userH := userhandler.NewHandler(userService, middlewares, val)
+	authH := account.NewAuthHandler(authService, middlewares, val)
+	mediaH := media.NewHandler(mediaService, middlewares, val)
+	shareH := share.NewHandler(shareService, middlewares, val)
+	userH := account.NewUserHandler(userService, middlewares, val)
 	staticH := static.NewHandler(nil, nil, nil, nil)
 
-	manager := middleware.NewManager()
-	rateLimiter := middleware.NewRateLimiter(limiterRepo, 100, 200)
+	manager := httpx.NewManager()
+	rateLimiter := httpx.NewRateLimiter(limiterRepo, 100, 200)
 	manager.Use(
-		middleware.Cors,
-		middleware.Preflight,
+		httpx.Cors,
+		httpx.Preflight,
 		rateLimiter.Limit(),
 	)
 
@@ -341,7 +341,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	}
 	t.Log("✓ (9/28) GET /users/profile/me passed")
 
-	var userProf domainuser.ProfileResponse
+	var userProf account.ProfileResponse
 	if err := json.Unmarshal(profileRec.Body.Bytes(), &userProf); err != nil {
 		t.Fatalf("failed to decode profile body: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	// Route 11: PATCH /users/profile/me
 	newUName := "alice" + testID
 	newFName := "Alice Updated"
-	updateProfBody, _ := json.Marshal(domainuser.ProfileUpdateRequest{
+	updateProfBody, _ := json.Marshal(account.ProfileUpdateRequest{
 		Username: &newUName,
 		Fullname: &newFName,
 		Email:    &aliceEmail,
@@ -388,7 +388,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	if uploadRec.Code != http.StatusCreated {
 		t.Fatalf("POST /uploads failed (%d): %s", uploadRec.Code, uploadRec.Body.String())
 	}
-	var uploadResp domainmedia.UploadResult
+	var uploadResp media.UploadResult
 	json.NewDecoder(uploadRec.Body).Decode(&uploadResp)
 	t.Log("✓ (12/28) POST /uploads passed")
 
@@ -401,7 +401,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	}
 
 	// Record last upload in PostgreSQL
-	_ = lastUploadRepo.Create(context.Background(), domainmedia.LastUpload{
+	_ = lastUploadRepo.Create(context.Background(), media.LastUpload{
 		UserID:      aliceUser.Id,
 		FileKey:     uploadResp.Key,
 		Filename:    "test_video.mp4",
@@ -466,7 +466,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	defer os.Remove(tmpFile)
 	_ = storageRepo.Upload(context.Background(), generatedGifKey, tmpFile, "image/gif")
 
-	_ = gifRepo.Create(context.Background(), domainmedia.Gif{
+	_ = gifRepo.Create(context.Background(), media.Gif{
 		Key:          generatedGifKey,
 		Name:         "test_real.gif",
 		UserId:       aliceUser.Id.String(),
@@ -536,13 +536,13 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	t.Log("✓ (21/28) POST /gifs/me/recents/{key}/save passed")
 
 	// Route 22: PATCH /gifs/me/{key}
-	var fetchedGif domainmedia.GifResponse
+	var fetchedGif media.GifResponse
 	if err := json.Unmarshal(getByKeyRec.Body.Bytes(), &fetchedGif); err != nil {
 		t.Fatalf("failed to decode fetched gif for etag: %v", err)
 	}
 	gifETag := fetchedGif.UpdatedAt.Format(time.RFC3339Nano)
 	newName := "renamed.gif"
-	updatePayload, _ := json.Marshal(domainmedia.GifUpdateRequest{Name: &newName})
+	updatePayload, _ := json.Marshal(media.GifUpdateRequest{Name: &newName})
 	updateGifReq := httptest.NewRequest(http.MethodPatch, "/gifs/me/"+generatedGifKey, bytes.NewReader(updatePayload))
 	updateGifReq.Header.Set("Authorization", "Bearer "+token)
 	updateGifReq.Header.Set("If-Match", gifETag)
@@ -568,7 +568,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	// ==========================================
 
 	// Register Bob in PostgreSQL
-	_, _ = authRepo.Create(context.Background(), domainauth.User{
+	_, _ = authRepo.Create(context.Background(), account.User{
 		Username:     "bob" + testID,
 		Email:        bobEmail,
 		Fullname:     "Bob Real",

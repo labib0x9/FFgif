@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 
-	"github.com/labib0x9/ffgif/internal/port/processor"
+	"github.com/labib0x9/ffgif/internal/media"
 )
 
 type ProbeExtractor struct {
@@ -19,29 +18,30 @@ func NewProbeExtractor(
 	inputPath string,
 ) *ProbeExtractor {
 	return &ProbeExtractor{
-		cmd: newProbeExex(ctx, inputPath),
+		cmd: newProbeExec(ctx, inputPath),
 	}
 }
 
-func (f *ProbeExtractor) Run() (*processor.FFprobeOutput, error) {
+func (f *ProbeExtractor) Run() (*FFprobeOutput, error) {
 	if f.cmd == nil {
 		return nil, NilPointerErr
 	}
 
 	out, err := f.cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("ffprobe run failed: %w", err)
+		// ffprobe exits non-zero for files it cannot parse.
+		return nil, fmt.Errorf("%w: ffprobe: %w%s", media.ErrInvalidMedia, err, stderrOf(f.cmd))
 	}
 
-	var res processor.FFprobeOutput
+	var res FFprobeOutput
 	if err := json.Unmarshal(out, &res); err != nil {
-		return nil, fmt.Errorf("ffprobe unmarshal failed: %w", err)
+		return nil, fmt.Errorf("%w: ffprobe output: %w", media.ErrInvalidMedia, err)
 	}
 
 	return &res, nil
 }
 
-func newProbeExex(ctx context.Context, input string) *exec.Cmd {
+func newProbeExec(ctx context.Context, input string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "ffprobe",
 		"-v", "quiet",
 		"-print_format", "json",
@@ -50,6 +50,6 @@ func newProbeExex(ctx context.Context, input string) *exec.Cmd {
 		"-select_streams", "v:0",
 		input,
 	)
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = newTail()
 	return cmd
 }

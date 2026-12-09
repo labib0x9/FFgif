@@ -2,11 +2,16 @@ package minio
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/labib0x9/ffgif/internal/media"
+
 	"github.com/labib0x9/ffgif/config"
-	"github.com/labib0x9/ffgif/internal/domain/media"
 	"github.com/minio/minio-go/v7"
 	minio_go "github.com/minio/minio-go/v7"
 )
@@ -30,15 +35,38 @@ func (u *storageRepo) Create(ctx context.Context, key string, expirey time.Durat
 	return u.presignedClient.PresignedPutObject(ctx, u.cnf.TempBucket, key, expirey)
 }
 
+// CreateSized signs Content-Length into the URL, so the storage server
+// rejects a body of any other size.
+func (u *storageRepo) CreateSized(ctx context.Context, key string, expirey time.Duration, size int64) (*url.URL, error) {
+	hdr := http.Header{}
+	hdr.Set("Content-Length", strconv.FormatInt(size, 10))
+	return u.presignedClient.PresignHeader(ctx, http.MethodPut, u.cnf.TempBucket, key, expirey, nil, hdr)
+}
+
+func (u *storageRepo) StatRaw(ctx context.Context, key string) (media.Info, error) {
+	info, err := u.client.StatObject(ctx, u.cnf.TempBucket, key, minio_go.StatObjectOptions{})
+	return media.Info{Size: info.Size, ContentType: info.ContentType, UploadedAt: info.LastModified}, err
+}
+
+func (u *storageRepo) DeleteRaw(ctx context.Context, key string) error {
+	return u.client.RemoveObject(ctx, u.cnf.TempBucket, key, minio_go.RemoveObjectOptions{})
+}
+
+// contentDisposition quotes the file name (RFC 6266) so a key can never
+// inject extra header parameters.
+func contentDisposition(kind, key string) string {
+	return kind + `; filename="` + strings.NewReplacer(`"`, "", `\`, "", "\r", "", "\n", "").Replace(key) + `"`
+}
+
 func (u *storageRepo) Download(ctx context.Context, key string, expirey time.Duration) (*url.URL, error) {
 	values := url.Values{}
-	values.Add("response-content-disposition", "attachment; filename="+key)
+	values.Add("response-content-disposition", contentDisposition("attachment", key))
 	return u.presignedClient.PresignedGetObject(ctx, u.cnf.StorageBucket, key, expirey, values)
 }
 
 func (u *storageRepo) GetStreamURL(ctx context.Context, key string, expiry time.Duration) (*url.URL, error) {
 	values := url.Values{}
-	values.Set("response-content-disposition", "inline; filename="+key)
+	values.Set("response-content-disposition", contentDisposition("inline", key))
 	return u.presignedClient.PresignedGetObject(ctx, u.cnf.StorageBucket, key, expiry, values)
 }
 
@@ -85,7 +113,7 @@ func (u *storageRepo) DownloadLocal(ctx context.Context, key, destPath string) e
 func (u *storageRepo) Upload(ctx context.Context, key, filePath, contentType string) error {
 	var err error
 	backoff := 100 * time.Millisecond
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := range 3 {
 		_, err = u.client.FPutObject(ctx, u.cnf.StorageBucket, key, filePath,
 			minio_go.PutObjectOptions{
 				ContentType: contentType,
@@ -95,9 +123,22 @@ func (u *storageRepo) Upload(ctx context.Context, key, filePath, contentType str
 			return nil
 		}
 		if attempt < 2 {
-			time.Sleep(backoff)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(backoff):
+			}
 			backoff *= 2
 		}
+	}
+	return err
+}
+
+// Healthy checks that the storage bucket is reachable.
+func (u *storageRepo) Healthy(ctx context.Context) error {
+	ok, err := u.client.BucketExists(ctx, u.cnf.StorageBucket)
+	if err == nil && !ok {
+		err = fmt.Errorf("bucket %q does not exist", u.cnf.StorageBucket)
 	}
 	return err
 }

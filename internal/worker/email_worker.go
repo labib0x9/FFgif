@@ -3,20 +3,22 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 
-	"github.com/labib0x9/ffgif/internal/port/mailer"
+	"github.com/labib0x9/ffgif/internal/media"
+
 	"github.com/labib0x9/ffgif/internal/port/queue"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type EmailWorker struct {
 	client     queue.Queue
-	mailer     mailer.EmailSender
+	mailer     EmailSender
 	maxRetries int
 }
 
-func NewEmailWorker(client queue.Queue, mailer mailer.EmailSender) *EmailWorker {
+func NewEmailWorker(client queue.Queue, mailer EmailSender) *EmailWorker {
 	return &EmailWorker{
 		client:     client,
 		mailer:     mailer,
@@ -32,93 +34,33 @@ func (w *EmailWorker) Run(ctx context.Context, name string, concurrency int) err
 	defer w.client.CloseConsumerChannel(name)
 	slog.Info("Email worker started", "concurrency", concurrency)
 
-	sem := make(chan struct{}, concurrency)
-	for {
-		select {
-
-		case <-ctx.Done():
-			slog.Info("Email worker shutting down")
-			return nil
-
-		case d, ok := <-msgs:
-			if !ok {
-				return queue.ErrConsumerChannelClosed
-			}
-
-			sem <- struct{}{}
-			go func(d amqp.Delivery) {
-				defer func() {
-					<-sem
-				}()
-
-				w.handle(d)
-			}(d)
-		}
-	}
+	return loop(ctx, msgs, concurrency, w.handle)
 }
 
-func (w *EmailWorker) handle(d amqp.Delivery) {
+func (w *EmailWorker) handle(ctx context.Context, d amqp.Delivery) {
 	var msg queue.EmailMessage
 	if err := json.Unmarshal(d.Body, &msg); err != nil {
 		slog.Error("invalid email message", "error", err)
-		d.Nack(false, false)
-		return
-	}
-
-	slog.Info("processing email", "type", msg.Name, "email", msg.To)
-
-	var err error
-	switch msg.Name {
-	case "signup":
-		err = w.mailer.SendVerificationToken(
-			msg.To,
-			msg.Token,
-		)
-
-	case "forgot-password":
-		err = w.mailer.SendResetPassword(
-			msg.To,
-			msg.Token,
-		)
-
-	case "resend-verify":
-		err = w.mailer.SendVerificationToken(
-			msg.To,
-			msg.Token,
-		)
-
-	case "reset-password":
-		err = w.mailer.SendResetNotification(
-			msg.To,
-		)
-
-	case "share":
-		err = w.mailer.SendShareNotification(
-			msg.To,
-			msg.Token,
-		)
-
-	default:
-		slog.Error("unknown email job type", "type", msg.Name, "email", msg.To)
-		d.Nack(false, false)
-		return
-	}
-
-	if err != nil {
-		slog.Error("email sending failed", "error", err, "type", msg.Name, "email", msg.To)
-		// if retryCount(d.Headers) < int64(w.maxRetries) {
-		// 	_ = d.Nack(false, true)
-		// } else {
 		_ = d.Nack(false, false)
-		// }
 		return
 	}
 
-	err = d.Ack(false)
-	if err != nil {
-		slog.Error("ack failed", "error", err, "email", msg.To)
-		return
-	}
+	// Addresses are personal data: log the job type, not the recipient.
+	log := slog.With("type", msg.Name)
+	settle(ctx, d, w.send(msg), w.maxRetries, log)
+}
 
-	slog.Info("email processed successfully", "email", msg.To)
+func (w *EmailWorker) send(msg queue.EmailMessage) error {
+	switch msg.Name {
+	case "signup", "resend-verify":
+		return w.mailer.SendVerificationToken(msg.To, msg.Token)
+	case "forgot-password":
+		return w.mailer.SendResetPassword(msg.To, msg.Token)
+	case "reset-password":
+		return w.mailer.SendResetNotification(msg.To)
+	case "share":
+		return w.mailer.SendShareNotification(msg.To, msg.Token)
+	default:
+		return fmt.Errorf("%w: unknown email job type %q", media.ErrPermanent, msg.Name)
+	}
 }

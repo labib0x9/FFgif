@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -18,6 +19,7 @@ type PostgreSQL struct {
 	DatabaseName  string
 	SslMode       string
 	SuperUser     string
+	SuperPass     string
 	SuperDatabase string
 }
 
@@ -49,11 +51,6 @@ type RabbitMq struct {
 	Pass string
 }
 
-type Mailtrap struct {
-	User string
-	Pass string
-}
-
 type SMTP struct {
 	Host string
 	Port int
@@ -72,10 +69,43 @@ type Config struct {
 	PostgreSQL *PostgreSQL
 	Redis      *Redis
 	Email      string
-	Mailtrap   *Mailtrap
 	SMTP       *SMTP
 	Minio      *Minio
 	RabbitMq   *RabbitMq
+	// TrustProxy makes the rate limiter key clients by X-Forwarded-For.
+	// Only enable it behind a reverse proxy that sets that header.
+	TrustProxy bool
+}
+
+// ValidateAPI reports settings the API server needs that are missing.
+func (c *Config) ValidateAPI() error {
+	var missing []string
+	if len(c.JwtSecret) < 32 {
+		missing = append(missing, "JWT_SECRET (at least 32 bytes)")
+	}
+	if c.HashPepper == "" {
+		missing = append(missing, "HASH_PEPPER")
+	}
+	return missingErr(missing)
+}
+
+// ValidateWorker reports settings the worker needs that are missing.
+func (c *Config) ValidateWorker() error {
+	var missing []string
+	if c.SMTP == nil || c.SMTP.Host == "" || c.SMTP.User == "" || c.SMTP.Pass == "" {
+		missing = append(missing, "SMTP_HOST/SMTP_USER/SMTP_PASS")
+	}
+	if c.Email == "" {
+		missing = append(missing, "EMAIL")
+	}
+	return missingErr(missing)
+}
+
+func missingErr(missing []string) error {
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 }
 
 var (
@@ -104,11 +134,14 @@ func loadConfig() {
 	viper.SetDefault("ADDR", "0.0.0.0")
 	viper.SetDefault("MINIO_MAX_UPLOAD_BYTES", int64(104857600)) // 100MB
 	viper.SetDefault("MINIO_USE_TLS", false)
+	viper.SetDefault("PORT", 8080)
+	viper.SetDefault("SMTP_PORT", 587)
+	viper.SetDefault("TRUST_PROXY", false)
 
 	required := func(key string) string {
 		val := viper.GetString(key)
 		if val == "" {
-			log.Panic(key)
+			log.Fatalf("missing required configuration: %s", key)
 		}
 		return val
 	}
@@ -132,9 +165,10 @@ func loadConfig() {
 		Addr:       viper.GetString("ADDR"),
 		Port:       viper.GetInt("PORT"),
 		Service:    required("SERVICE_NAME"),
-		JwtSecret:  []byte(required("JWT_SECRET")),
+		JwtSecret:  []byte(viper.GetString("JWT_SECRET")),
 		BcryptCost: viper.GetInt("BCRYPT_COST"),
-		HashPepper: required("HASH_PEPPER"),
+		HashPepper: viper.GetString("HASH_PEPPER"),
+		TrustProxy: viper.GetBool("TRUST_PROXY"),
 		PostgreSQL: &PostgreSQL{
 			User:          required("PG_USER"),
 			Pass:          required("PG_PASSWORD"),
@@ -142,19 +176,16 @@ func loadConfig() {
 			Addr:          required("PG_ADDRESS"),
 			DatabaseName:  required("PG_NAME"),
 			SslMode:       viper.GetString("PG_SSLMODE"),
-			SuperUser:     required("PG_SUPERUSER"),
-			SuperDatabase: required("PG_SUPERDB"),
+			SuperUser:     viper.GetString("PG_SUPERUSER"),
+			SuperPass:     viper.GetString("PG_SUPERPASSWORD"),
+			SuperDatabase: viper.GetString("PG_SUPERDB"),
 		},
 		Redis: &Redis{
 			Addr: required("REDIS_ADDR"),
 			User: viper.GetString("REDIS_USER"),
 			Pass: viper.GetString("REDIS_PASSWORD"),
 		},
-		Email: required("EMAIL"),
-		Mailtrap: &Mailtrap{
-			User: required("MAILTRAP_USERNAME"),
-			Pass: required("MAILTRAP_PASSWORD"),
-		},
+		Email: viper.GetString("EMAIL"),
 		Minio: &Minio{
 			Endpoint:       required("MINIO_ADDR"),
 			PublicEndpoint: required("MINIO_PUBLIC_ENDPOINT"),
@@ -176,10 +207,10 @@ func loadConfig() {
 			Pass: required("RMQ_PASS"),
 		},
 		SMTP: &SMTP{
-			Host: required("SMTP_HOST"),
+			Host: viper.GetString("SMTP_HOST"),
 			Port: viper.GetInt("SMTP_PORT"),
-			User: required("SMTP_USER"),
-			Pass: required("SMTP_PASS"),
+			User: viper.GetString("SMTP_USER"),
+			Pass: viper.GetString("SMTP_PASS"),
 		},
 	}
 }

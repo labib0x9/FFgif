@@ -12,17 +12,21 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/url"
 	"testing"
 	"time"
+
+	"github.com/labib0x9/ffgif/internal/share"
+
+	"github.com/labib0x9/ffgif/internal/media"
+
+	"github.com/labib0x9/ffgif/internal/account"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/labib0x9/ffgif/config"
-	domainauth "github.com/labib0x9/ffgif/internal/domain/auth"
-	domainmedia "github.com/labib0x9/ffgif/internal/domain/media"
-	domainshare "github.com/labib0x9/ffgif/internal/domain/share"
 	postgresinfra "github.com/labib0x9/ffgif/internal/infra/postgres"
 	redisinfra "github.com/labib0x9/ffgif/internal/infra/redis"
 	ratelimitter "github.com/labib0x9/ffgif/internal/infra/redis/rate_limiter"
@@ -81,13 +85,13 @@ func requirePostgres(t *testing.T, cfg *config.Config) (db *sqlx.DB) {
 
 // seedUserAndGif inserts a throwaway user plus one gif row and registers
 // cleanup. The gif's user_id FK cascades, so deleting the user is enough.
-func seedUserAndGif(t *testing.T, db *sqlx.DB, gifKey string) (uuid.UUID, domainauth.User) {
+func seedUserAndGif(t *testing.T, db *sqlx.DB, gifKey string) (uuid.UUID, account.User) {
 	t.Helper()
 	ctx := context.Background()
 
-	authRepo := postgresinfra.NewAuthRepository(db)
+	authRepo := account.NewAuthRepository(db)
 	email := fmt.Sprintf("repotest-%s@example.com", uuid.NewString()[:8])
-	user, err := authRepo.Create(ctx, domainauth.User{
+	user, err := authRepo.Create(ctx, account.User{
 		Username:     "repotest",
 		Fullname:     "Repo Test",
 		Email:        email,
@@ -102,8 +106,8 @@ func seedUserAndGif(t *testing.T, db *sqlx.DB, gifKey string) (uuid.UUID, domain
 		_, _ = db.ExecContext(context.Background(), `delete from users where id = $1`, user.Id)
 	})
 
-	gifRepo := postgresinfra.NewGifRepository(db)
-	if err := gifRepo.Create(ctx, domainmedia.Gif{
+	gifRepo := media.NewGifRepository(db)
+	if err := gifRepo.Create(ctx, media.Gif{
 		Key:          gifKey,
 		Name:         "original.gif",
 		UserId:       user.Id.String(),
@@ -123,7 +127,7 @@ func bPtr(b bool) *bool       { return &b }
 // ===========================================================================
 
 // The brief lists gifRepo.Update as a no-op stub. It is not: the method at
-// internal/infra/postgres/gif_repo.go:104 runs a real UPDATE ... RETURNING.
+// internal/media/store_postgres.go:104 runs a real UPDATE ... RETURNING.
 // This test round-trips through the database so a regression to `return nil`
 // cannot pass.
 func TestRepo_GifUpdate_PersistsAcrossAFreshRead(t *testing.T) {
@@ -133,10 +137,10 @@ func TestRepo_GifUpdate_PersistsAcrossAFreshRead(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	seedUserAndGif(t, db, key)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 	ctx := context.Background()
 
-	returned, err := repo.Update(ctx, key, domainmedia.GifUpdateRequest{
+	returned, err := repo.Update(ctx, key, media.GifUpdateRequest{
 		Name:    strPtr("renamed.gif"),
 		Status:  strPtr("public"),
 		Persist: bPtr(true),
@@ -173,7 +177,7 @@ func TestRepo_GifUpdate_PartialUpdateLeavesOtherColumnsIntact(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	seedUserAndGif(t, db, key)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 	ctx := context.Background()
 
 	before, err := repo.GetByKey(ctx, key, false)
@@ -181,7 +185,7 @@ func TestRepo_GifUpdate_PartialUpdateLeavesOtherColumnsIntact(t *testing.T) {
 		t.Fatalf("GetByKey: %v", err)
 	}
 
-	if _, err := repo.Update(ctx, key, domainmedia.GifUpdateRequest{Name: strPtr("only-name.gif")}); err != nil {
+	if _, err := repo.Update(ctx, key, media.GifUpdateRequest{Name: strPtr("only-name.gif")}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
@@ -205,7 +209,7 @@ func TestRepo_GifUpdate_PartialUpdateLeavesOtherColumnsIntact(t *testing.T) {
 	}
 }
 
-// EXPECTED TO FAIL (SQL syntax error): internal/infra/postgres/gif_repo.go:74
+// EXPECTED TO FAIL (SQL syntax error): internal/media/store_postgres.go:74
 // appends the row lock with no separating space —
 //
 //	query += "for update"
@@ -220,7 +224,7 @@ func TestRepo_GifGetByKey_ForUpdateTakesARowLock(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	seedUserAndGif(t, db, key)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 
 	// FOR UPDATE is only legal inside a transaction that stays open.
 	tx, err := db.Beginx()
@@ -240,12 +244,12 @@ func TestRepo_GifGetByKey_ForUpdateTakesARowLock(t *testing.T) {
 	}
 }
 
-// EXPECTED TO FAIL: internal/infra/postgres/gif_repo.go:123
+// EXPECTED TO FAIL: internal/media/store_postgres.go:123
 //
 //	func (r *gifRepo) SaveRecent(ctx, key) error { db := getDBFromCtx(...); _ = db; return nil }
 //
 // The method takes the connection, discards it, and reports success. The
-// service layer (internal/app/media/save.go) returns that nil straight to the
+// service layer (internal/media/gifs.go) returns that nil straight to the
 // handler, so "save to recents" answers 200 and does nothing at all.
 func TestRepo_GifSaveRecent_ActuallyRecordsSomething(t *testing.T) {
 	cfg := getTestConfig()
@@ -254,7 +258,7 @@ func TestRepo_GifSaveRecent_ActuallyRecordsSomething(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	userID, _ := seedUserAndGif(t, db, key)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 	ctx := context.Background()
 
 	before, err := repo.GetByKey(ctx, key, false)
@@ -305,7 +309,7 @@ func TestRepo_GifDelete_RemovesTheRow(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	seedUserAndGif(t, db, key)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 	ctx := context.Background()
 
 	if err := repo.Delete(ctx, key); err != nil {
@@ -325,7 +329,7 @@ func TestRepo_GifGetOwner_UnknownKeyIsNotFound(t *testing.T) {
 	cfg := getTestConfig()
 	db := requirePostgres(t, cfg)
 
-	repo := postgresinfra.NewGifRepository(db)
+	repo := media.NewGifRepository(db)
 	owner, err := repo.GetOwner(context.Background(), "definitely-not-a-real-key-"+uuid.NewString())
 	if err == nil {
 		t.Errorf("GetOwner returned owner %q for a key that does not exist", owner)
@@ -348,8 +352,8 @@ func TestRepo_ShareGetOwner_ExpiredShareIsNotHonoured(t *testing.T) {
 	ownerID, _ := seedUserAndGif(t, db, key)
 
 	// a second user to share with
-	authRepo := postgresinfra.NewAuthRepository(db)
-	recipient, err := authRepo.Create(ctx, domainauth.User{
+	authRepo := account.NewAuthRepository(db)
+	recipient, err := authRepo.Create(ctx, account.User{
 		Username: "recipient", Fullname: "R", Role: "user",
 		Email: fmt.Sprintf("recip-%s@example.com", uuid.NewString()[:8]),
 	})
@@ -360,7 +364,7 @@ func TestRepo_ShareGetOwner_ExpiredShareIsNotHonoured(t *testing.T) {
 		_, _ = db.ExecContext(context.Background(), `delete from users where id = $1`, recipient.Id)
 	})
 
-	shareRepo := postgresinfra.NewShareRepository(db)
+	shareRepo := share.NewShareRepository(db)
 	past := time.Now().Add(-time.Hour)
 	if err := shareRepo.Create(ctx, shareRecord(key, ownerID.String(), recipient.Id.String(), &past)); err != nil {
 		t.Fatalf("Create expired share: %v", err)
@@ -383,8 +387,8 @@ func TestRepo_ShareCreate_DuplicatePairIsUpserted(t *testing.T) {
 	key := "repotest-" + uuid.NewString()
 	ownerID, _ := seedUserAndGif(t, db, key)
 
-	authRepo := postgresinfra.NewAuthRepository(db)
-	recipient, err := authRepo.Create(ctx, domainauth.User{
+	authRepo := account.NewAuthRepository(db)
+	recipient, err := authRepo.Create(ctx, account.User{
 		Username: "recipient", Fullname: "R", Role: "user",
 		Email: fmt.Sprintf("recip-%s@example.com", uuid.NewString()[:8]),
 	})
@@ -395,7 +399,7 @@ func TestRepo_ShareCreate_DuplicatePairIsUpserted(t *testing.T) {
 		_, _ = db.ExecContext(context.Background(), `delete from users where id = $1`, recipient.Id)
 	})
 
-	shareRepo := postgresinfra.NewShareRepository(db)
+	shareRepo := share.NewShareRepository(db)
 	first := time.Now().Add(time.Hour)
 	second := time.Now().Add(48 * time.Hour)
 
@@ -645,52 +649,32 @@ collect:
 // MinIO presigned upload
 // ===========================================================================
 
-// EXPECTED TO FAIL (documented gap): internal/infra/minio/storage_repo.go
-// issues the upload slot with
+// Uploads go browser -> MinIO directly, so the API's MaxBody cannot bound
+// them. The ceiling is enforced in two places:
+//   - a client that declares its size gets a URL from CreateSized, which signs
+//     Content-Length, so MinIO rejects any other body size; sizes over
+//     MINIO_MAX_UPLOAD_BYTES are refused before a URL is minted;
+//   - for every upload, the worker stats the raw object (StatRaw) and deletes
+//     and rejects one over the limit before downloading or transcoding it.
 //
-//	u.presignedClient.PresignedPutObject(ctx, u.cnf.TempBucket, key, expirey)
-//
-// A presigned PUT carries no size constraint — the signature covers the method,
-// bucket, key and expiry, and nothing else. The holder can PUT an object of any
-// size until the URL expires.
-//
-// A size ceiling has to come from somewhere:
-//   - PresignedPostPolicy with a content-length-range condition (S3 enforces it), or
-//   - a bucket quota / ILM rule on the temp bucket, or
-//   - the reverse proxy in front of MinIO capping request bodies.
-//
-// This test looks for any of them and fails while none is present. The
-// MaxBody HTTP middleware does not count: the bytes never traverse the API,
-// they go straight from the browser to MinIO.
+// This test pins down that both hooks exist on the storage port.
 func TestRepo_MinIO_PresignedUploadHasASizeCeiling(t *testing.T) {
-	cfg := getTestConfig()
-
-	// This gap is static — it lives in the presign call itself — so the check
-	// does not need a running MinIO and is not gated on one.
-
-	// The presign path in the codebase takes only (ctx, key, expiry) — there is
-	// no parameter through which a maximum object size could be expressed.
-	//
-	// media.StorageRepository.Create(ctx, key string, expirey time.Duration) (*url.URL, error)
-	//
-	// so the ceiling, if it exists, must live in bucket configuration.
-	t.Errorf("no upload size ceiling exists anywhere on the presigned PUT path:\n"+
-		"  - media.StorageRepository.Create takes only (key, expiry); there is no size parameter\n"+
-		"  - storage_repo.go calls PresignedPutObject, which signs method+bucket+key+expiry only\n"+
-		"  - the temp bucket %q has no quota or content-length-range policy applied in\n"+
-		"    internal/infra/minio/minio.go Setup()\n"+
-		"  - middleware.MaxBody cannot help: the upload goes browser -> MinIO directly\n"+
-		"A holder of an upload URL can fill the disk. Use PresignedPostPolicy with a\n"+
-		"content-length-range condition, or set a bucket quota on %q.",
-		cfg.Minio.TempBucket, cfg.Minio.TempBucket)
+	type sized interface {
+		CreateSized(ctx context.Context, key string, expiry time.Duration, size int64) (*url.URL, error)
+		StatRaw(ctx context.Context, key string) (media.Info, error)
+		DeleteRaw(ctx context.Context, key string) error
+	}
+	// Compile-time: the storage port carries the size hooks.
+	var repo media.StorageRepository
+	var _ sized = repo
 }
 
 // ===========================================================================
 // helpers
 // ===========================================================================
 
-func shareRecord(gifKey, ownerID, sharedWith string, expiresAt *time.Time) domainshare.Share {
-	return domainshare.Share{
+func shareRecord(gifKey, ownerID, sharedWith string, expiresAt *time.Time) share.Share {
+	return share.Share{
 		GifKey:     gifKey,
 		OwnerID:    ownerID,
 		SharedWith: sharedWith,

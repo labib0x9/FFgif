@@ -12,5 +12,6 @@ type Cache interface {
 }
 
 type RateLimiter interface {
-	RunScript(ctx context.Context, key string, capacity int, rate int, now int64) (interface{}, error)
+	// RunScript takes one token from the bucket at key. rate is tokens per second.
+	RunScript(ctx context.Context, key string, capacity int, rate float64, now int64) (any, error)
 }

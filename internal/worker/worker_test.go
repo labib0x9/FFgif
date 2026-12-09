@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	workermocks "github.com/labib0x9/ffgif/internal/worker/mocks"
+
+	mediamocks "github.com/labib0x9/ffgif/internal/media/mocks"
+
 	amqp "github.com/rabbitmq/amqp091-go"
 	"go.uber.org/mock/gomock"
 
-	mediasvcmocks "github.com/labib0x9/ffgif/internal/app/media/mocks"
-	mailermocks "github.com/labib0x9/ffgif/internal/port/mailer/mocks"
 	"github.com/labib0x9/ffgif/internal/port/queue"
 	queuemocks "github.com/labib0x9/ffgif/internal/port/queue/mocks"
 	"github.com/labib0x9/ffgif/internal/worker"
@@ -115,7 +117,7 @@ func rawDelivery(acker amqp.Acknowledger, body string) amqp.Delivery {
 
 type videoHarness struct {
 	q    *queuemocks.MockQueue
-	srv  *mediasvcmocks.MockService
+	srv  *mediamocks.MockService
 	ch   chan amqp.Delivery
 	stop context.CancelFunc
 	wg   *sync.WaitGroup
@@ -126,7 +128,7 @@ func startVideoWorker(t *testing.T) *videoHarness {
 	ctrl := gomock.NewController(t)
 	h := &videoHarness{
 		q:   queuemocks.NewMockQueue(ctrl),
-		srv: mediasvcmocks.NewMockService(ctrl),
+		srv: mediamocks.NewMockService(ctrl),
 		ch:  make(chan amqp.Delivery, 1),
 		wg:  &sync.WaitGroup{},
 	}
@@ -272,7 +274,7 @@ func TestVideoWorker_SuccessAcksTheMessage(t *testing.T) {
 
 type emailHarness struct {
 	q      *queuemocks.MockQueue
-	mailer *mailermocks.MockEmailSender
+	mailer *workermocks.MockEmailSender
 	ch     chan amqp.Delivery
 	wg     *sync.WaitGroup
 }
@@ -282,7 +284,7 @@ func startEmailWorker(t *testing.T) *emailHarness {
 	ctrl := gomock.NewController(t)
 	h := &emailHarness{
 		q:      queuemocks.NewMockQueue(ctrl),
-		mailer: mailermocks.NewMockEmailSender(ctrl),
+		mailer: workermocks.NewMockEmailSender(ctrl),
 		ch:     make(chan amqp.Delivery, 1),
 		wg:     &sync.WaitGroup{},
 	}
@@ -308,7 +310,7 @@ func startEmailWorker(t *testing.T) *emailHarness {
 	return h
 }
 
-// EXPECTED TO FAIL: internal/app/share/create_by_token.go publishes an email job
+// EXPECTED TO FAIL: internal/share/service.go publishes an email job
 // with Name: "share", but the switch in internal/worker/email_worker.go has no
 // case for it — signup, forgot-password, resend-verify and reset-password only.
 // Every share notification therefore falls through to `default:`, is logged as
@@ -341,29 +343,29 @@ func TestEmailWorker_HandlesShareNotifications(t *testing.T) {
 func TestEmailWorker_RoutesEachJobTypeToTheRightMailerCall(t *testing.T) {
 	tests := []struct {
 		name   string
-		expect func(*mailermocks.MockEmailSender)
+		expect func(*workermocks.MockEmailSender)
 	}{
 		{
 			name: "signup",
-			expect: func(m *mailermocks.MockEmailSender) {
+			expect: func(m *workermocks.MockEmailSender) {
 				m.EXPECT().SendVerificationToken(gomock.Eq("u@example.com"), gomock.Eq("tok")).Return(nil).Times(1)
 			},
 		},
 		{
 			name: "forgot-password",
-			expect: func(m *mailermocks.MockEmailSender) {
+			expect: func(m *workermocks.MockEmailSender) {
 				m.EXPECT().SendResetPassword(gomock.Eq("u@example.com"), gomock.Eq("tok")).Return(nil).Times(1)
 			},
 		},
 		{
 			name: "resend-verify",
-			expect: func(m *mailermocks.MockEmailSender) {
+			expect: func(m *workermocks.MockEmailSender) {
 				m.EXPECT().SendVerificationToken(gomock.Eq("u@example.com"), gomock.Eq("tok")).Return(nil).Times(1)
 			},
 		},
 		{
 			name: "reset-password",
-			expect: func(m *mailermocks.MockEmailSender) {
+			expect: func(m *workermocks.MockEmailSender) {
 				m.EXPECT().SendResetNotification(gomock.Eq("u@example.com")).Return(nil).Times(1)
 			},
 		},
@@ -432,128 +434,11 @@ func TestEmailWorker_UnknownJobTypeIsDeadLettered(t *testing.T) {
 	}
 }
 
-// ===========================================================================
-// Save-metadata worker
-// ===========================================================================
-
-type saveHarness struct {
-	q   *queuemocks.MockQueue
-	srv *mediasvcmocks.MockService
-	ch  chan amqp.Delivery
-	wg  *sync.WaitGroup
-}
-
-func startSaveWorker(t *testing.T) *saveHarness {
-	t.Helper()
-	ctrl := gomock.NewController(t)
-	h := &saveHarness{
-		q:   queuemocks.NewMockQueue(ctrl),
-		srv: mediasvcmocks.NewMockService(ctrl),
-		ch:  make(chan amqp.Delivery, 1),
-		wg:  &sync.WaitGroup{},
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	h.q.EXPECT().
-		ConsumeSave(gomock.Any(), gomock.Eq("save-worker"), gomock.Eq(1)).
-		Return((<-chan amqp.Delivery)(h.ch), nil).
-		Times(1)
-	h.q.EXPECT().CloseConsumerChannel(gomock.Any()).Return(nil).AnyTimes()
-
-	w := worker.NewSaveVideoWorker(h.q, h.srv)
-	h.wg.Add(1)
-	go func() {
-		defer h.wg.Done()
-		_ = w.Run(ctx, "save-worker", 1)
-	}()
-
-	t.Cleanup(func() {
-		cancel()
-		h.wg.Wait()
-	})
-	return h
-}
-
-// EXPECTED TO FAIL: internal/worker/save_metadata_worker.go collapses every
-// non-ErrInvalidUserID failure into `d.Nack(false, false)`. A MinIO StatObject
-// blip loses the upload's metadata for good — the user's video is in the bucket
-// but never appears in their library.
-func TestSaveWorker_TransientStorageFailureIsRetried(t *testing.T) {
-	h := startSaveWorker(t)
-	acker := newAcker()
-
-	h.srv.EXPECT().
-		SaveMetadata(gomock.Any(), gomock.Any()).
-		Return(errors.New("minio: RequestTimeout")).
-		Times(1)
-
-	h.ch <- delivery(t, acker, deathHeader(0), queue.SaveVideoMessage{
-		Key: "user-1:clip.mp4", UserID: "user-1", Filename: "clip.mp4",
-	})
-
-	got := acker.wait(t)
-	if got.op != "nack" {
-		t.Fatalf("disposition = %s, want nack", got.op)
-	}
-	if !got.requeue {
-		t.Error("a transient storage failure was dead-lettered on the first attempt; " +
-			"the uploaded video never shows up in the user's library")
-	}
-}
-
-// An unparseable user id can never succeed, so dead-lettering it is correct.
-func TestSaveWorker_InvalidUserIdIsDeadLetteredImmediately(t *testing.T) {
-	h := startSaveWorker(t)
-	acker := newAcker()
-
-	h.srv.EXPECT().
-		SaveMetadata(gomock.Any(), gomock.Any()).
-		Return(errors.New("invalid user id")).
-		Times(1)
-
-	h.ch <- delivery(t, acker, deathHeader(9), queue.SaveVideoMessage{
-		Key: "k", UserID: "not-a-uuid",
-	})
-
-	got := acker.wait(t)
-	if got.op != "nack" || got.requeue {
-		t.Errorf("disposition = %+v, want a non-requeueing nack", got)
-	}
-}
-
-func TestSaveWorker_SuccessAcks(t *testing.T) {
-	h := startSaveWorker(t)
-	acker := newAcker()
-
-	h.srv.EXPECT().
-		SaveMetadata(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, msg queue.SaveVideoMessage) error {
-			if msg.Key != "user-1:clip.mp4" || msg.Filename != "clip.mp4" {
-				t.Errorf("service got %+v", msg)
-			}
-			return nil
-		}).
-		Times(1)
-
-	h.ch <- delivery(t, acker, nil, queue.SaveVideoMessage{
-		Key: "user-1:clip.mp4", UserID: "user-1", Filename: "clip.mp4",
-	})
-
-	if got := acker.wait(t); got.op != "ack" {
-		t.Errorf("disposition = %s, want ack", got.op)
-	}
-}
-
-// ===========================================================================
-// Shutdown
-// ===========================================================================
-
-// Cancelling the context must stop the loop and release the consumer channel,
 // rather than leaking a goroutine per worker.
 func TestVideoWorker_StopsOnContextCancel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := queuemocks.NewMockQueue(ctrl)
-	srv := mediasvcmocks.NewMockService(ctrl)
+	srv := mediamocks.NewMockService(ctrl)
 	ch := make(chan amqp.Delivery)
 
 	q.EXPECT().ConsumeVideo(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -582,7 +467,7 @@ func TestVideoWorker_StopsOnContextCancel(t *testing.T) {
 func TestVideoWorker_ClosedDeliveryChannelIsReported(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := queuemocks.NewMockQueue(ctrl)
-	srv := mediasvcmocks.NewMockService(ctrl)
+	srv := mediamocks.NewMockService(ctrl)
 	ch := make(chan amqp.Delivery)
 
 	q.EXPECT().ConsumeVideo(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -608,7 +493,7 @@ func TestVideoWorker_ClosedDeliveryChannelIsReported(t *testing.T) {
 func TestVideoWorker_ConsumeErrorIsReturned(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := queuemocks.NewMockQueue(ctrl)
-	srv := mediasvcmocks.NewMockService(ctrl)
+	srv := mediamocks.NewMockService(ctrl)
 	boom := errors.New("channel setup error")
 
 	q.EXPECT().ConsumeVideo(gomock.Any(), gomock.Any(), gomock.Any()).

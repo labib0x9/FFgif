@@ -13,3 +13,4 @@ pkg/.DS_Store
 # project-local Go toolchain (see .devtools/go.cmd)
 .devtools/
 reports/
+dist/*

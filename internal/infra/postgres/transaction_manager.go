@@ -5,7 +5,6 @@ import (
 	"database/sql"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/labib0x9/ffgif/internal/port/db"
 )
 
 type txKey struct{}
@@ -14,7 +13,7 @@ type txManager struct {
 	db *sqlx.DB
 }
 
-func NewTxManager(db *sqlx.DB) db.TxManager {
+func NewTxManager(db *sqlx.DB) TxManager {
 	return &txManager{
 		db: db,
 	}
@@ -77,3 +76,8 @@ func getDBFromCtx(ctx context.Context, db *sqlx.DB) sqlx.ExtContext {
 	}
 	return db
 }
+
+// Conn returns the transaction carried by ctx (see TxManager), or db when
+// there is none. Feature stores use it so their queries join the caller's
+// transaction.
+func Conn(ctx context.Context, db *sqlx.DB) sqlx.ExtContext { return getDBFromCtx(ctx, db) }

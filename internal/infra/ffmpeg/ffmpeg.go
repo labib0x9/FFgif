@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
+	"strings"
 )
 
 var (
@@ -75,16 +75,16 @@ func (f *GifConverter) Run() error {
 		return NilPointerErr
 	}
 	if err := f.pCmd.Run(); err != nil {
-		return fmt.Errorf("palette generation failed: %w", err)
+		return fmt.Errorf("palette generation failed: %w%s", err, stderrOf(f.pCmd))
 	}
 	if err := f.gCmd.Run(); err != nil {
-		return fmt.Errorf("gif conversion failed: %w", err)
+		return fmt.Errorf("gif conversion failed: %w%s", err, stderrOf(f.gCmd))
 	}
 	return nil
 }
 
 func newPaletteExec(ctx context.Context, f *PaletteFilter) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "ffmpeg",
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin",
 		"-ss", fmt.Sprintf("%.2f", f.Start),
 		"-t", fmt.Sprintf("%.2f", f.Duration),
 		"-i", f.InputPath,
@@ -94,12 +94,12 @@ func newPaletteExec(ctx context.Context, f *PaletteFilter) *exec.Cmd {
 		"-y",
 		f.Path,
 	)
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = newTail()
 	return cmd
 }
 
 func newGifExec(ctx context.Context, f *GifFilter) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "ffmpeg",
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin",
 		"-ss", fmt.Sprintf("%.2f", f.Start),
 		"-t", fmt.Sprintf("%.2f", f.Duration),
 		"-i", f.InputPath,
@@ -109,7 +109,7 @@ func newGifExec(ctx context.Context, f *GifFilter) *exec.Cmd {
 		"-y",
 		f.Path,
 	)
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = newTail()
 	return cmd
 }
 
@@ -133,11 +133,9 @@ func (f *Mp4Converter) Run() error {
 		return NilPointerErr
 	}
 
-	err := f.cmd.Run()
-	if err != nil {
-		return fmt.Errorf("ffmpeg mp4 converter run failed: %w", err)
+	if err := f.cmd.Run(); err != nil {
+		return fmt.Errorf("ffmpeg mp4 converter run failed: %w%s", err, stderrOf(f.cmd))
 	}
-
 	return nil
 }
 
@@ -145,7 +143,7 @@ func newMp4ConverterExec(ctx context.Context, inputPath, outputPath string, Code
 	var cmd *exec.Cmd
 	if CodecName == "h264" {
 		cmd = exec.CommandContext(
-			ctx, "ffmpeg",
+			ctx, "ffmpeg", "-nostdin",
 			"-i", inputPath,
 			"-c:v", "copy",
 			"-an",
@@ -155,7 +153,7 @@ func newMp4ConverterExec(ctx context.Context, inputPath, outputPath string, Code
 		)
 	} else {
 		cmd = exec.CommandContext(
-			ctx, "ffmpeg",
+			ctx, "ffmpeg", "-nostdin",
 			"-i", inputPath,
 			"-c:v", "libx264",
 			"-preset", "medium",
@@ -166,7 +164,7 @@ func newMp4ConverterExec(ctx context.Context, inputPath, outputPath string, Code
 			outputPath,
 		)
 	}
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = newTail()
 	return cmd
 }
 
@@ -191,26 +189,50 @@ func (f *ThumbGenerator) Run() error {
 		return NilPointerErr
 	}
 
-	err := f.cmd.Run()
-	if err != nil {
-		return fmt.Errorf("ffmpeg mp4 converter run failed: %w", err)
+	if err := f.cmd.Run(); err != nil {
+		return fmt.Errorf("ffmpeg thumbnail run failed: %w%s", err, stderrOf(f.cmd))
 	}
-
 	return nil
 }
 
 func newThumbGeneratorExec(ctx context.Context, startAt float32, inputPath, outputPath string) *exec.Cmd {
 	cmd := exec.CommandContext(
-		ctx, "ffmpeg",
+		ctx, "ffmpeg", "-nostdin",
 		"-ss", fmt.Sprintf("%.2f", startAt),
 		"-i", inputPath,
 		"-vframes", "1",
 		"-q:v", "2",
 		"-update", "1",
 		"-vf", "format=yuvj420p",
+		"-y",
 		outputPath,
 	)
 
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = newTail()
 	return cmd
+}
+
+// tail keeps the last bytes a command wrote to stderr, so a failure can be
+// reported with ffmpeg's own message, attached to the job that failed,
+// instead of being interleaved on the process's stderr.
+type tail struct {
+	buf []byte
+	max int
+}
+
+func newTail() *tail { return &tail{max: 2048} }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.buf = append(t.buf, p...)
+	if over := len(t.buf) - t.max; over > 0 {
+		t.buf = t.buf[over:]
+	}
+	return len(p), nil
+}
+
+func stderrOf(cmd *exec.Cmd) string {
+	if t, ok := cmd.Stderr.(*tail); ok && len(t.buf) > 0 {
+		return ": " + strings.TrimSpace(string(t.buf))
+	}
+	return ""
 }

@@ -3,9 +3,17 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
+
+	"github.com/labib0x9/ffgif/internal/share"
+
+	"github.com/labib0x9/ffgif/internal/media"
+
+	"github.com/labib0x9/ffgif/internal/account"
 
 	"github.com/labib0x9/ffgif/config"
 	"github.com/labib0x9/ffgif/internal/infra/ffmpeg"
@@ -16,17 +24,26 @@ import (
 	"github.com/labib0x9/ffgif/internal/infra/redis"
 	"github.com/labib0x9/ffgif/internal/infra/redis/cache"
 	"github.com/labib0x9/ffgif/internal/worker"
-
-	mediaapp "github.com/labib0x9/ffgif/internal/app/media"
 )
 
 func main() {
+	os.Exit(run())
+}
 
+func run() int {
 	cnf := config.GetConfig()
+	if err := cnf.ValidateWorker(); err != nil {
+		slog.Error("config", "err", err)
+		return 1
+	}
 
 	mailer := mailer.NewSmtpMailer(cnf)
 
-	rabbitMq := rabbitmq.NewRabbitMQ(cnf.RabbitMq)
+	rabbitMq, err := rabbitmq.NewRabbitMQ(cnf.RabbitMq)
+	if err != nil {
+		slog.Error("rabbitmq", "err", err)
+		return 1
+	}
 	defer rabbitMq.Close()
 
 	redisClient := redis.Client(cnf.Redis)
@@ -39,54 +56,68 @@ func main() {
 	minioPresignedClient := minio.NewPublicMinio(cnf.Minio)
 
 	cacheRepo := cache.NewCache(redisClient)
-
 	storageRepo := minio.NewStorageRepository(minioClient, minioPresignedClient, cnf.Minio)
 
-	quotaRepo := postgres.NewQuotaRepository(dbConn)
-	shareRepo := postgres.NewShareRepository(dbConn)
+	quotaRepo := account.NewQuotaRepository(dbConn)
+	shareRepo := share.NewShareRepository(dbConn)
+	lastUploadRepo := media.NewLastVideoRepository(dbConn)
+	gifRepo := media.NewGifRepository(dbConn)
+	jobRepo := media.NewJobRepository(dbConn)
 
-	lastUploadRepo := postgres.NewLastVideoRepository(dbConn)
-	gifRepo := postgres.NewGifRepository(dbConn)
-	jobRepo := postgres.NewJobRepository(dbConn)
-
-	ffmpeg := ffmpeg.NewFmeg(storageRepo)
+	ffmpeg := ffmpeg.NewFmegWithLimit(storageRepo, cnf.Minio.MaxUploadBytes)
 	tnx := postgres.NewTxManager(dbConn)
 
-	mediaService := mediaapp.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, tnx, rabbitMq, cacheRepo, ffmpeg, cnf)
-
-	emailWorker := worker.NewEmailWorker(rabbitMq, mailer)
-	convertWorker := worker.NewVideoWorker(mediaService, rabbitMq)
-	saveMetadataWorker := worker.NewSaveVideoWorker(rabbitMq, mediaService)
-	processingWorker := worker.NewProcessingWorker(mediaService, rabbitMq)
+	mediaService := media.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, tnx, rabbitMq, cacheRepo, ffmpeg, cnf)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	workers := []struct {
+		name        string
+		concurrency int
+		run         func(context.Context, string, int) error
+	}{
+		{"email-worker", 10, worker.NewEmailWorker(rabbitMq, mailer).Run},
+		{"convert-worker", 2, worker.NewVideoWorker(mediaService, rabbitMq).Run},
+		{"processing-worker", 3, worker.NewProcessingWorker(mediaService, rabbitMq).Run},
+	}
+
 	var wg sync.WaitGroup
-
-	wg.Add(4)
-
-	go func() {
-		defer wg.Done()
-		emailWorker.Run(ctx, "email-worker", 10)
-	}()
-	go func() {
-		defer wg.Done()
-		convertWorker.Run(ctx, "convert-worker", 2)
-	}()
-	go func() {
-		defer wg.Done()
-		saveMetadataWorker.Run(ctx, "save-worker", 5)
-	}()
-	go func() {
-		defer wg.Done()
-		processingWorker.Run(ctx, "processing-worker", 3)
-	}()
+	for _, w := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			supervise(ctx, w.name, w.concurrency, w.run)
+		}()
+	}
 
 	<-ctx.Done()
 	slog.Info("shutting down workers...")
-
 	wg.Wait()
 	slog.Info("all workers exited cleanly")
+	return 0
+}
 
+// supervise runs a worker until ctx ends, restarting it with backoff when
+// it returns early (for example after its channel closed during a broker
+// restart), so one failure does not leave the queue without consumers.
+func supervise(ctx context.Context, name string, concurrency int, run func(context.Context, string, int) error) {
+	backoff := time.Second
+	for {
+		started := time.Now()
+		err := run(ctx, name, concurrency)
+		if ctx.Err() != nil {
+			return
+		}
+		if time.Since(started) > time.Minute {
+			backoff = time.Second
+		}
+		slog.Error("worker stopped; restarting", "worker", name, "err", err, "in", backoff)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff):
+		}
+		backoff = min(backoff*2, 30*time.Second)
+	}
 }

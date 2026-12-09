@@ -1,13 +1,30 @@
+# Only the API (8080) and MinIO's S3 endpoint (9000, which browsers upload
+# to directly) are published. Postgres, Redis, RabbitMQ and the MinIO
+# console stay on the internal network. For local development against these
+# services, add docker-compose.dev.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+# Settings shared by bootstrap, api and worker: everything from .env, with
+# the addresses pointed at the compose services.
+x-app: &app
+  env_file: .env
+  environment: &app-env
+    ADDR: 0.0.0.0
+    PG_ADDRESS: postgres
+    REDIS_ADDR: redis:6379
+    RMQ_ADDR: rabbitmq:5672
+    MINIO_ADDR: minio:9000
+  networks:
+    - backend
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: ffgif-postgres
     environment:
-      - POSTGRES_USER=${PG_SUPERUSER}
+      - POSTGRES_USER=${PG_SUPERUSER:?set PG_SUPERUSER in .env}
+      - POSTGRES_PASSWORD=${PG_SUPERPASSWORD:?set PG_SUPERPASSWORD in .env}
       - POSTGRES_DB=${PG_SUPERDB}
-      - POSTGRES_HOST_AUTH_METHOD=trust
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,11 +39,11 @@ services:
   redis:
     image: redis:7-alpine
     container_name: ffgif-redis
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    environment:
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
     volumes:
       - redisdata:/data
-    command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -40,11 +57,8 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: ffgif-rabbitmq
     environment:
-      - RABBITMQ_DEFAULT_USER=${RMQ_USER}
-      - RABBITMQ_DEFAULT_PASS=${RMQ_PASS}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+      - RABBITMQ_DEFAULT_USER=${RMQ_USER:?set RMQ_USER in .env}
+      - RABBITMQ_DEFAULT_PASS=${RMQ_PASS:?set RMQ_PASS in .env}
     volumes:
       - rabbitmqdata:/var/lib/rabbitmq
     healthcheck:
@@ -81,7 +95,6 @@ services:
       - MINIO_API_CORS_ALLOW_ORIGIN=${MINIO_API_CORS_ALLOW_ORIGIN}
     ports:
       - "9000:9000"
-      - "9001:9001"
     volumes:
       - miniodata:/data
     healthcheck:
@@ -97,48 +110,13 @@ services:
     restart: unless-stopped
 
   bootstrap:
+    <<: *app
     build:
       context: .
       dockerfile: Dockerfile.bootstrap
     container_name: ffgif-bootstrap
     entrypoint: ["/app/bootstrap"]
     command: ["all"]
-    environment:
-      - ADDR=0.0.0.0
-      - VERSION=${VERSION}
-      - PORT=${PORT}
-      - SERVICE_NAME=${SERVICE_NAME}
-      - BCRYPT_COST=${BCRYPT_COST}
-      - HASH_PEPPER=${HASH_PEPPER}
-      - JWT_SECRET=${JWT_SECRET}
-      - PG_USER=${PG_USER}
-      - PG_PASSWORD=${PG_PASSWORD}
-      - PG_PORT=${PG_PORT}
-      - PG_ADDRESS=postgres
-      - PG_NAME=${PG_NAME}
-      - PG_SSLMODE=${PG_SSLMODE}
-      - PG_SUPERUSER=${PG_SUPERUSER}
-      - PG_SUPERDB=${PG_SUPERDB}
-      - REDIS_ADDR=redis:6379
-      - RMQ_ADDR=rabbitmq:5672
-      - RMQ_USER=${RMQ_USER}
-      - RMQ_PASS=${RMQ_PASS}
-      - MINIO_ADDR=minio:9000
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
-      - MINIO_TEMP_BUCKET=${MINIO_TEMP_BUCKET}
-      - MINIO_PERSIST_BUCKET=${MINIO_PERSIST_BUCKET}
-      - MINIO_NOTIFY_EXCHANGE=${MINIO_NOTIFY_EXCHANGE}
-      - MINIO_TEMP_BUCKET_TTL_DAYS=${MINIO_TEMP_BUCKET_TTL_DAYS}
-      - MINIO_API_CORS_ALLOW_ORIGIN=${MINIO_API_CORS_ALLOW_ORIGIN}
-      - MINIO_PUBLIC_ENDPOINT=127.0.0.1:9000
-      - EMAIL=${EMAIL}
-      - MAILTRAP_USERNAME=${MAILTRAP_USERNAME}
-      - MAILTRAP_PASSWORD=${MAILTRAP_PASSWORD}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASS=${SMTP_PASS}
     depends_on:
       postgres:
         condition: service_healthy
@@ -146,11 +124,10 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
-    networks:
-      - backend
     restart: "no"
 
   api:
+    <<: *app
     build:
       context: .
       dockerfile: Dockerfile.api
@@ -158,42 +135,11 @@ services:
     entrypoint: ["/app/ffgif"]
     ports:
       - "8080:8080"
-    environment:
-      - ADDR=0.0.0.0
-      - PORT=${PORT}
-      - VERSION=${VERSION}
-      - SERVICE_NAME=${SERVICE_NAME}
-      - BCRYPT_COST=${BCRYPT_COST}
-      - HASH_PEPPER=${HASH_PEPPER}
-      - JWT_SECRET=${JWT_SECRET}
-      - PG_USER=${PG_USER}
-      - PG_PASSWORD=${PG_PASSWORD}
-      - PG_PORT=${PG_PORT}
-      - PG_ADDRESS=postgres
-      - PG_NAME=${PG_NAME}
-      - PG_SSLMODE=${PG_SSLMODE}
-      - PG_SUPERUSER=${PG_SUPERUSER}
-      - PG_SUPERDB=${PG_SUPERDB}
-      - REDIS_ADDR=redis:6379
-      - RMQ_ADDR=rabbitmq:5672
-      - RMQ_USER=${RMQ_USER}
-      - RMQ_PASS=${RMQ_PASS}
-      - MINIO_ADDR=minio:9000
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
-      - MINIO_TEMP_BUCKET=${MINIO_TEMP_BUCKET}
-      - MINIO_PERSIST_BUCKET=${MINIO_PERSIST_BUCKET}
-      - MINIO_NOTIFY_EXCHANGE=${MINIO_NOTIFY_EXCHANGE}
-      - MINIO_TEMP_BUCKET_TTL_DAYS=${MINIO_TEMP_BUCKET_TTL_DAYS}
-      - MINIO_API_CORS_ALLOW_ORIGIN=${MINIO_API_CORS_ALLOW_ORIGIN}
-      - MINIO_PUBLIC_ENDPOINT=127.0.0.1:9000
-      - EMAIL=${EMAIL}
-      - MAILTRAP_USERNAME=${MAILTRAP_USERNAME}
-      - MAILTRAP_PASSWORD=${MAILTRAP_PASSWORD}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASS=${SMTP_PASS}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
     depends_on:
       postgres:
         condition: service_healthy
@@ -205,54 +151,15 @@ services:
         condition: service_healthy
       bootstrap:
         condition: service_completed_successfully
-    networks:
-      - backend
-    volumes:
-      - apitmp:/tmp/ffgif
     restart: unless-stopped
 
   worker:
+    <<: *app
     build:
       context: .
       dockerfile: Dockerfile.worker
     container_name: ffgif-worker
-    entrypoint: [ "/app/worker" ]
-    environment:
-      - ADDR=0.0.0.0
-      - PORT=${PORT}
-      - VERSION=${VERSION}
-      - SERVICE_NAME=${SERVICE_NAME}
-      - BCRYPT_COST=${BCRYPT_COST}
-      - HASH_PEPPER=${HASH_PEPPER}
-      - JWT_SECRET=${JWT_SECRET}
-      - PG_USER=${PG_USER}
-      - PG_PASSWORD=${PG_PASSWORD}
-      - PG_PORT=${PG_PORT}
-      - PG_ADDRESS=postgres
-      - PG_NAME=${PG_NAME}
-      - PG_SSLMODE=${PG_SSLMODE}
-      - PG_SUPERUSER=${PG_SUPERUSER}
-      - PG_SUPERDB=${PG_SUPERDB}
-      - REDIS_ADDR=redis:6379
-      - RMQ_ADDR=rabbitmq:5672
-      - RMQ_USER=${RMQ_USER}
-      - RMQ_PASS=${RMQ_PASS}
-      - MINIO_ADDR=minio:9000
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
-      - MINIO_TEMP_BUCKET=${MINIO_TEMP_BUCKET}
-      - MINIO_PERSIST_BUCKET=${MINIO_PERSIST_BUCKET}
-      - MINIO_NOTIFY_EXCHANGE=${MINIO_NOTIFY_EXCHANGE}
-      - MINIO_TEMP_BUCKET_TTL_DAYS=${MINIO_TEMP_BUCKET_TTL_DAYS}
-      - MINIO_API_CORS_ALLOW_ORIGIN=${MINIO_API_CORS_ALLOW_ORIGIN}
-      - MINIO_PUBLIC_ENDPOINT=127.0.0.1:9000
-      - EMAIL=${EMAIL}
-      - MAILTRAP_USERNAME=${MAILTRAP_USERNAME}
-      - MAILTRAP_PASSWORD=${MAILTRAP_PASSWORD}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASS=${SMTP_PASS}
+    entrypoint: ["/app/worker"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -264,8 +171,6 @@ services:
         condition: service_healthy
       bootstrap:
         condition: service_completed_successfully
-    networks:
-      - backend
     restart: unless-stopped
 
 networks:
@@ -277,4 +182,3 @@ volumes:
   redisdata:
   rabbitmqdata:
   miniodata:
-  apitmp:

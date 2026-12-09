@@ -31,6 +31,7 @@ paths:
                   type: string
                   minLength: 4
                   maxLength: 20
+                  pattern: '^[a-zA-Z0-9]+$'
                   example: jandoe
                 fullname:
                   type: string
@@ -44,8 +45,9 @@ paths:
                   example: jane@example.com
                 password:
                   type: string
-                  minLength: 5
-                  maxLength: 70
+                  minLength: 8
+                  maxLength: 72
+                  description: Must contain at least 8 non-whitespace characters and at least one special character from !@#$%^&*.
                   example: P@ssw0rd!
                 confirm_password:
                   type: string
@@ -69,6 +71,8 @@ paths:
           description: User already exists with this email.
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /auth/verify:
     get:
@@ -82,13 +86,21 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 64
       responses:
         '200':
           description: Account verified successfully.
+          content:
+            application/json:
+              schema:
+                type: string
+                example: account verified
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          description: Token invalid or expired.
+        '410':
+          description: Verification token expired or invalid.
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /auth/verify/resend:
     post:
@@ -106,11 +118,22 @@ paths:
                 email:
                   type: string
                   format: email
+                  maxLength: 50
       responses:
         '202':
-          description: Verification email dispatched if unverified.
+          description: Accepted; verification email dispatched if unverified.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: check mail
         '400':
           $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
 
@@ -131,8 +154,10 @@ paths:
                 email:
                   type: string
                   format: email
+                  maxLength: 50
                 password:
                   type: string
+                  maxLength: 128
       responses:
         '200':
           description: Login successful.
@@ -146,8 +171,16 @@ paths:
                     format: uuid
                   token:
                     type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Invalid credentials or unverified account.
+          description: Invalid credentials.
+        '403':
+          description: Account not verified.
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /auth/logout:
     post:
@@ -160,6 +193,11 @@ paths:
       responses:
         '200':
           description: Logged out successfully.
+          content:
+            application/json:
+              schema:
+                type: string
+                example: logout
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -180,9 +218,22 @@ paths:
                 email:
                   type: string
                   format: email
+                  maxLength: 50
       responses:
         '202':
           description: Accepted; email sent if registered and verified.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: check mail
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
 
@@ -197,11 +248,28 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 64
       responses:
         '200':
           description: Token is valid.
-        '404':
-          description: Token expired or invalid.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '410':
+          description: Reset token expired or invalid.
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       summary: Complete password reset
       tags:
@@ -216,18 +284,30 @@ paths:
               properties:
                 token:
                   type: string
+                  maxLength: 64
                 password:
                   type: string
-                  minLength: 5
+                  minLength: 8
+                  maxLength: 72
+                  description: Must contain at least 8 non-whitespace characters and at least one special character from !@#$%^&*.
                 confirm_password:
                   type: string
       responses:
         '200':
           description: Password reset successfully.
+          content:
+            application/json:
+              schema:
+                type: string
+                example: ok
         '400':
           $ref: '#/components/responses/BadRequest'
+        '410':
+          description: Reset token expired or invalid.
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   # ---------------------------------------------------------------------------
   # User Profile & Quotas
@@ -241,6 +321,7 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Authenticated user's profile.
           headers:
             ETag:
               schema:
@@ -251,6 +332,8 @@ paths:
                 $ref: '#/components/schemas/UserProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found.
     patch:
       summary: Update authenticated user's profile
       tags:
@@ -270,19 +353,35 @@ paths:
             schema:
               type: object
               properties:
+                avatar_url:
+                  type: string
+                username:
+                  type: string
                 fullname:
                   type: string
-                profile_pic:
+                email:
                   type: string
+                  format: email
       responses:
         '200':
           description: Profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '412':
-          description: Precondition failed (stale ETag).
+          description: Precondition failed (missing or stale ETag).
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /users/{userId}/profile:
     get:
       summary: Get user profile by user ID
+      description: Returns public profile fields for another user, or the full profile with ETag when userId is "me" or matches the authenticated user.
       tags:
         - User
       security:
@@ -293,13 +392,19 @@ paths:
           required: true
           schema:
             type: string
-            format: uuid
       responses:
         '200':
+          description: User profile retrieved.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserProfile'
+                oneOf:
+                  - $ref: '#/components/schemas/PublicProfile'
+                  - $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: User not found.
 
@@ -312,10 +417,13 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: User quota retrieved.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserQuota'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /users/me/change-password:
     patch:
@@ -334,16 +442,30 @@ paths:
               properties:
                 current_password:
                   type: string
+                  maxLength: 128
                 password:
                   type: string
-                  minLength: 5
+                  minLength: 8
+                  maxLength: 72
+                  description: Must contain at least one special character from !@#$%^&* and differ from current_password.
                 confirm_password:
                   type: string
       responses:
         '200':
           description: Password updated.
+          content:
+            application/json:
+              schema:
+                type: string
+                example: changed
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Current password incorrect.
+          description: Missing/invalid token or current password incorrect.
+        '404':
+          description: User not found.
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /users/me:
     delete:
@@ -362,9 +484,26 @@ paths:
               properties:
                 password:
                   type: string
+                  maxLength: 128
       responses:
         '200':
           description: Account deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: user deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Missing/invalid token or incorrect password.
+        '404':
+          description: User not found.
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   # ---------------------------------------------------------------------------
   # Friendships
@@ -394,10 +533,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Friendship'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Target user or friendship not found.
         '409':
           description: Friendship already exists.
         '422':
-          description: Cannot friend self.
+          description: Validation error or cannot friend self.
     get:
       summary: List incoming pending friend requests
       tags:
@@ -406,12 +551,15 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Incoming pending friend requests.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/FriendResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /friends/requests/{id}:
     patch:
@@ -426,6 +574,7 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         '200':
           description: Friend request accepted.
@@ -433,6 +582,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Friendship'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not authorized to accept this request.
+        '404':
+          description: Friendship not found.
     delete:
       summary: Reject friend request
       tags:
@@ -445,9 +602,26 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         '200':
           description: Friend request rejected.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: rejected
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not authorized to reject this request.
+        '404':
+          description: Friendship not found.
 
   /friends:
     get:
@@ -458,12 +632,15 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Accepted friends list.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/FriendResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /friends/{id}:
     delete:
@@ -478,9 +655,26 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         '200':
           description: Friend removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not authorized to remove this friendship.
+        '404':
+          description: Friendship not found.
 
   # ---------------------------------------------------------------------------
   # Media Uploads & GIF Conversions
@@ -492,19 +686,52 @@ paths:
         - Media
       security:
         - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename]
+              properties:
+                filename:
+                  type: string
+                  maxLength: 255
+                  example: clip.mp4
+                size:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: Optional declared byte size; when > 0 the presigned URL enforces this exact Content-Length and rejects sizes over the server limit with 413.
       responses:
         '201':
           description: Upload URL issued.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  upload_key:
-                    type: string
-                  url:
+                  upload_url:
                     type: string
                     format: uri
+                  key:
+                    type: string
+                  expires_in:
+                    type: integer
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Declared upload size exceeds limit.
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /uploads/{key}/status:
     get:
@@ -519,8 +746,15 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 255
       responses:
         '200':
+          description: Upload processing status. When status is "ok", Location points to the stream endpoint.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
           content:
             application/json:
               schema:
@@ -528,7 +762,15 @@ paths:
                 properties:
                   status:
                     type: string
-                    enum: [uploading, ready, failed]
+                    example: ok
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden (not upload owner).
+        '404':
+          description: Video metadata not found.
 
   /uploads/{key}/stream:
     get:
@@ -543,17 +785,26 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '200':
+          description: Presigned streaming URL.
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  presigned_url:
+                  url:
                     type: string
-                  expire_in:
+                    format: uri
+                  expires_in:
                     type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden (not upload owner).
 
   /uploads/last:
     get:
@@ -564,31 +815,38 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Most recent upload metadata.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: integer
                   user_id:
                     type: string
                     format: uuid
-                  file_key:
+                  key:
                     type: string
-                  file_name:
+                  filename:
                     type: string
                   content_type:
                     type: string
                   size_bytes:
                     type: integer
+                    format: int64
                   duration_sec:
                     type: number
-                  thumbnail_url:
-                    type: string
                   uploaded_at:
                     type: string
                     format: date-time
+                  thumbnail_url:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: No previous upload found.
 
@@ -609,13 +867,16 @@ paths:
               properties:
                 upload_key:
                   type: string
+                  maxLength: 200
                 start_time:
                   type: number
                   minimum: 0
                   example: 0.0
                 end_time:
                   type: number
-                  minimum: 0.1
+                  exclusiveMinimum: true
+                  minimum: 0
+                  description: Must be greater than start_time and at most 60 seconds after start_time.
                   example: 4.5
                 width:
                   type: integer
@@ -629,7 +890,7 @@ paths:
                   example: 24
                 loop:
                   type: boolean
-                  default: true
+                  default: false
       responses:
         '202':
           description: Conversion job accepted.
@@ -645,11 +906,27 @@ paths:
                 properties:
                   job_id:
                     type: string
+                    format: uuid
                   status:
                     type: string
                     example: queued
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden or quota exceeded.
+        '404':
+          description: Upload not found.
         '422':
           $ref: '#/components/responses/ValidationError'
+        '503':
+          description: Message queue temporarily unavailable.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                example: 5
 
   /jobs/{jobId}/status:
     get:
@@ -664,8 +941,10 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
       responses:
         '200':
+          description: Conversion job status.
           content:
             application/json:
               schema:
@@ -673,9 +952,23 @@ paths:
                 properties:
                   job_id:
                     type: string
+                    format: uuid
                   status:
                     type: string
                     enum: [queued, processing, done, failed]
+                  gif_id:
+                    type: string
+                  progress:
+                    type: integer
+                  updated_at:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Job not found.
 
   # ---------------------------------------------------------------------------
   # GIFs Management
@@ -692,25 +985,32 @@ paths:
           name: status
           schema:
             type: string
+            enum: [all, public, private]
             default: all
         - in: query
           name: page
           schema:
             type: integer
+            minimum: 1
             default: 1
         - in: query
           name: limit
           schema:
             type: integer
+            minimum: 1
+            maximum: 100
             default: 20
       responses:
         '200':
+          description: Paginated list of GIFs.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Gif'
+                $ref: '#/components/schemas/GifResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /gifs/me/recents:
     get:
@@ -721,16 +1021,19 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Recent temporary GIFs.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Gif'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /gifs/user/{userId}:
     get:
-      summary: List GIFs owned by a specific user (public or shared)
+      summary: List GIFs owned by a specific user (public only for other users)
       tags:
         - Media
       security:
@@ -741,30 +1044,36 @@ paths:
           required: true
           schema:
             type: string
-            format: uuid
         - in: query
           name: status
           schema:
             type: string
+            enum: [all, public, private]
             default: all
         - in: query
           name: page
           schema:
             type: integer
+            minimum: 1
             default: 1
         - in: query
           name: limit
           schema:
             type: integer
+            minimum: 1
+            maximum: 100
             default: 20
       responses:
         '200':
+          description: Paginated list of GIFs.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Gif'
+                $ref: '#/components/schemas/GifResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /gifs/me/{key}:
     get:
@@ -779,14 +1088,28 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '200':
+          description: GIF details.
+          headers:
+            ETag:
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Gif'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: GIF not found.
     patch:
-      summary: Update GIF metadata (rename, public flag)
+      summary: Update GIF metadata
       tags:
         - Media
       security:
@@ -797,6 +1120,7 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
         - in: header
           name: If-Match
           required: true
@@ -811,13 +1135,31 @@ paths:
               properties:
                 name:
                   type: string
+                status:
+                  type: string
+                persist:
+                  type: boolean
                 is_public:
                   type: boolean
       responses:
         '200':
           description: GIF updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Gif'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: GIF not found.
         '412':
           description: Precondition failed.
+        '422':
+          $ref: '#/components/responses/ValidationError'
     delete:
       summary: Delete GIF
       tags:
@@ -830,9 +1172,28 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '200':
           description: GIF deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gif_key:
+                    type: string
+                  status:
+                    type: string
+                    example: deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: GIF not found.
 
   /gifs/me/{key}/download:
     get:
@@ -847,8 +1208,10 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '200':
+          description: Presigned download URL.
           content:
             application/json:
               schema:
@@ -856,6 +1219,15 @@ paths:
                 properties:
                   url:
                     type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: GIF not found.
 
   /gifs/me/{key}/thumbnail:
     get:
@@ -870,15 +1242,26 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '200':
+          description: Presigned thumbnail URL.
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  url:
+                  thumbnail:
                     type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: Thumbnail or GIF not found.
 
   /gifs/me/recents/{key}/save:
     post:
@@ -893,9 +1276,18 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 200
       responses:
         '204':
           description: GIF persisted successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden or quota exceeded.
+        '404':
+          description: GIF not found.
 
   # ---------------------------------------------------------------------------
   # Sharing (Account & Public Token)
@@ -924,6 +1316,7 @@ paths:
                 shared_with:
                   type: string
                   format: email
+                  maxLength: 254
                 expire_at:
                   type: string
                   format: date-time
@@ -934,6 +1327,21 @@ paths:
             Location:
               schema:
                 type: string
+          content:
+            application/json:
+              schema:
+                type: string
+                example: shared
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden (not GIF owner).
+        '404':
+          description: GIF or recipient user not found.
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /gifs/me/shares:
     get:
@@ -944,12 +1352,15 @@ paths:
         - BearerAuth: []
       responses:
         '200':
+          description: Shared GIFs list.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/ShareGifResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /gifs/me/{key}/shares/{shareWithId}:
     delete:
@@ -972,11 +1383,27 @@ paths:
       responses:
         '200':
           description: Share revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+                    example: share deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: Share or GIF not found.
 
   /s:
     post:
       summary: Create public tokenized share link
-      description: Generates an anonymous share token and sends a notification email to recipient.
+      description: Generates an anonymous share token and queues a notification email to the recipient.
       tags:
         - Share
       security:
@@ -991,9 +1418,11 @@ paths:
               properties:
                 gif_key:
                   type: string
+                  maxLength: 200
                 email:
                   type: string
                   format: email
+                  maxLength: 254
                 expire_at:
                   type: string
                   format: date-time
@@ -1004,6 +1433,14 @@ paths:
             Location:
               schema:
                 type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+            Referrer-Policy:
+              schema:
+                type: string
+                example: no-referrer
           content:
             application/json:
               schema:
@@ -1011,10 +1448,22 @@ paths:
                 properties:
                   token:
                     type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden (not GIF owner).
+        '404':
+          description: GIF not found.
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /s/{token}:
     get:
-      summary: View publicly shared GIF by token
+      summary: View publicly shared GIF metadata by token
       tags:
         - Share
       parameters:
@@ -1023,12 +1472,25 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 64
       responses:
         '200':
+          description: Shared GIF metadata with token-scoped media paths.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+            Referrer-Policy:
+              schema:
+                type: string
+                example: no-referrer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GifTokenResponse'
+                $ref: '#/components/schemas/PublicShareResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           description: Token not found or expired.
 
@@ -1043,8 +1505,19 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 64
       responses:
         '200':
+          description: Presigned download URL.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+            Referrer-Policy:
+              schema:
+                type: string
+                example: no-referrer
           content:
             application/json:
               schema:
@@ -1052,6 +1525,75 @@ paths:
                 properties:
                   download_url:
                     type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Token not found or expired.
+
+  /s/{token}/gif:
+    get:
+      summary: Redirect to publicly shared GIF media
+      tags:
+        - Share
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '302':
+          description: Redirects to a short-lived presigned GIF URL.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+            Referrer-Policy:
+              schema:
+                type: string
+                example: no-referrer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Token not found or expired.
+
+  /s/{token}/thumbnail:
+    get:
+      summary: Redirect to publicly shared GIF thumbnail
+      tags:
+        - Share
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '302':
+          description: Redirects to a short-lived presigned thumbnail URL.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store, private
+            Referrer-Policy:
+              schema:
+                type: string
+                example: no-referrer
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           description: Token not found or expired.
 
@@ -1065,14 +1607,27 @@ paths:
         - System
       responses:
         '200':
+          description: All dependencies healthy.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: One or more dependencies are down.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
 
 components:
   securitySchemes:
@@ -1085,55 +1640,73 @@ components:
     UserProfile:
       type: object
       properties:
-        id:
+        avatar_url:
           type: string
-          format: uuid
         username:
           type: string
         fullname:
           type: string
         email:
           type: string
-        profile_pic:
+          format: email
+        verified:
+          type: boolean
+        updated_at:
           type: string
-        role:
+          format: date-time
+
+    PublicProfile:
+      type: object
+      properties:
+        avatar_url:
+          type: string
+        username:
+          type: string
+        fullname:
           type: string
 
     UserQuota:
       type: object
       properties:
+        id:
+          type: integer
         user_id:
           type: string
           format: uuid
-        total_bytes:
-          type: integer
-          description: Current total storage used in bytes
         used_bytes:
           type: integer
+          format: int64
+        total_bytes:
+          type: integer
+          format: int64
+          description: Maximum storage quota in bytes
         gif_count:
           type: integer
           description: Total number of GIFs owned
-        max_gifs:
+        gif_limit:
           type: integer
+          description: Maximum number of GIFs allowed
 
     Gif:
       type: object
       properties:
-        id:
-          type: integer
         key:
           type: string
         name:
           type: string
-        user_id:
+        status:
           type: string
-          format: uuid
+        persist:
+          type: boolean
         url:
           type: string
-        thumbnail_url:
+        thumbnail_key:
           type: string
+        download:
+          type: integer
         file_size_bytes:
           type: integer
+          format: int64
         width:
           type: integer
         height:
@@ -1145,6 +1718,23 @@ components:
         created_at:
           type: string
           format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    GifResult:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Gif'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
 
     Friendship:
       type: object
@@ -1208,23 +1798,42 @@ components:
           type: string
           format: date-time
 
-    GifTokenResponse:
+    PublicShareResponse:
       type: object
       properties:
-        gif_key:
-          type: string
         name:
           type: string
         url:
           type: string
+          example: /s/550e8400-e29b-41d4-a716-446655440000/gif
         thumbnail_url:
           type: string
+          example: /s/550e8400-e29b-41d4-a716-446655440000/thumbnail
         expires_at:
           type: string
           format: date-time
         created_at:
           type: string
           format: date-time
+
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, down]
+        database:
+          type: string
+          enum: [ok, down]
+        cache:
+          type: string
+          enum: [ok, down]
+        queue:
+          type: string
+          enum: [ok, down]
+        storage:
+          type: string
+          enum: [ok, down]
 
   responses:
     BadRequest:

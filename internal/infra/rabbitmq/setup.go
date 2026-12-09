@@ -1,9 +1,12 @@
 package rabbitmq
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/labib0x9/ffgif/config"
 	"github.com/labib0x9/ffgif/internal/port/queue"
@@ -13,265 +16,203 @@ import (
 var (
 	EmailQueue         = "email.queue"
 	ProcessQueue       = "process.queue"
-	SaveQueue          = "video.save.queue"
-	SaveRetryQueue     = "save.retry.queue"
 	UploadProcessQueue = "process.upload.queue"
 )
 
+// MaxDeliveries is how many times a message is delivered before the broker
+// dead-letters it. Workers retry within this budget; it is the backstop if
+// a worker crashes mid-message over and over.
+const MaxDeliveries = 5
+
 type rabbitMQ struct {
-	conn       *amqp.Connection
-	consumerCh sync.Map // for each consumer a dedicated channel
+	url string
+
+	mu     sync.RWMutex
+	conn   *amqp.Connection
+	closed bool
+	done   chan struct{}
+
+	pubMu sync.Mutex
+	pubCh *amqp.Channel
+	confs chan amqp.Confirmation
+
+	consumerCh sync.Map // consumer name -> *amqp.Channel
 }
 
-func NewRabbitMQ(cnf *config.RabbitMq) queue.Queue {
-	url := fmt.Sprintf("amqp://%s:%s@%s/", cnf.User, cnf.Pass, cnf.Addr)
-	conn, err := amqp.Dial(url)
+// NewRabbitMQ connects to the broker and keeps the connection up: when it
+// drops, it is re-dialled in the background with backoff. Publishers and
+// new consumers use the current connection.
+func NewRabbitMQ(cnf *config.RabbitMq) (queue.Queue, error) {
+	r := &rabbitMQ{
+		url:  fmt.Sprintf("amqp://%s:%s@%s/", cnf.User, cnf.Pass, cnf.Addr),
+		done: make(chan struct{}),
+	}
+	if err := r.dial(); err != nil {
+		// Never include the URL: it carries the credentials.
+		return nil, fmt.Errorf("rabbitmq dial %s: %w", cnf.Addr, err)
+	}
+	slog.Info("rabbitmq connected", "addr", cnf.Addr)
+	return r, nil
+}
+
+func (r *rabbitMQ) dial() error {
+	conn, err := amqp.Dial(r.url)
 	if err != nil {
-		panic(fmt.Errorf("rabbitmq dial: %w, url=%s", err, url))
+		return err
 	}
+	r.mu.Lock()
+	r.conn = conn
+	r.mu.Unlock()
 
-	r := rabbitMQ{
-		conn: conn,
-	}
-
-	slog.Info("rabbitMq connection complete")
-	return &r
+	notify := conn.NotifyClose(make(chan *amqp.Error, 1))
+	go r.watch(notify)
+	return nil
 }
 
+// watch re-dials after an unexpected close, backing off up to 30 s.
+func (r *rabbitMQ) watch(notify <-chan *amqp.Error) {
+	select {
+	case <-r.done:
+		return
+	case amqpErr, ok := <-notify:
+		if !ok && amqpErr == nil {
+			// Graceful close (Close was called).
+			r.mu.RLock()
+			closed := r.closed
+			r.mu.RUnlock()
+			if closed {
+				return
+			}
+		}
+		slog.Error("rabbitmq connection lost, reconnecting", "err", amqpErr)
+	}
+
+	backoff := time.Second
+	for {
+		select {
+		case <-r.done:
+			return
+		case <-time.After(backoff):
+		}
+		if err := r.dial(); err != nil {
+			slog.Error("rabbitmq reconnect failed", "err", err, "retry_in", backoff)
+			backoff = min(backoff*2, 30*time.Second)
+			continue
+		}
+		slog.Info("rabbitmq reconnected")
+		return
+	}
+}
+
+func (r *rabbitMQ) connection() (*amqp.Connection, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.conn == nil || r.conn.IsClosed() {
+		return nil, errors.New("rabbitmq: not connected")
+	}
+	return r.conn, nil
+}
+
+// Healthy reports whether the broker connection is open.
+func (r *rabbitMQ) Healthy(context.Context) error {
+	_, err := r.connection()
+	return err
+}
+
+func (r *rabbitMQ) channel() (*amqp.Channel, error) {
+	conn, err := r.connection()
+	if err != nil {
+		return nil, err
+	}
+	return conn.Channel()
+}
+
+// workQueueArgs declares a quorum queue: redeliveries are counted in the
+// x-delivery-count header, and after MaxDeliveries the broker moves the
+// message to the dead-letter queue.
+func workQueueArgs(name string) amqp.Table {
+	return amqp.Table{
+		"x-queue-type":              "quorum",
+		"x-delivery-limit":          int32(MaxDeliveries),
+		"x-dead-letter-exchange":    "",
+		"x-dead-letter-routing-key": getDeadQueue(name),
+	}
+}
+
+// Setup declares the queues and binds the upload exchange. It is idempotent.
+//
+// The work queues are quorum queues. A deployment that still has the old
+// classic queues of the same names must delete them once (they only hold
+// transient work); the declare otherwise fails with PRECONDITION_FAILED.
 func Setup(q queue.Queue, cnf *config.Minio) error {
 	r, ok := q.(*rabbitMQ)
 	if !ok {
 		return fmt.Errorf("type not matched")
 	}
-	ch, err := r.conn.Channel()
+	ch, err := r.channel()
 	if err != nil {
 		return fmt.Errorf("setup channel: %w", err)
 	}
 	defer ch.Close()
 
-	if err := r.declareEmailQueueDead(ch); err != nil {
-		return err
+	for _, name := range []string{EmailQueue, ProcessQueue, UploadProcessQueue} {
+		if _, err := ch.QueueDeclare(getDeadQueue(name), true, false, false, false, nil); err != nil {
+			return fmt.Errorf("declare %s: %w", getDeadQueue(name), err)
+		}
+		if _, err := ch.QueueDeclare(name, true, false, false, false, workQueueArgs(name)); err != nil {
+			return fmt.Errorf("declare %s: %w", name, err)
+		}
 	}
 
-	if err := r.declareEmailQueue(ch); err != nil {
-		return err
+	if err := ch.ExchangeDeclare(cnf.ExchangeQueue, "fanout", true, false, false, false, nil); err != nil {
+		return fmt.Errorf("declare exchange %s: %w", cnf.ExchangeQueue, err)
 	}
-
-	if err := r.declareProcessQueueDead(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareProcessQueue(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareSaveQueueDead(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareSaveQueue(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareSaveRetryQueueDead(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareSaveRetryQueue(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareUploadProcessQueueDead(ch); err != nil {
-		return err
-	}
-
-	if err := r.declareUploadProcessQueue(ch, cnf); err != nil {
-		return err
+	if err := ch.QueueBind(UploadProcessQueue, "", cnf.ExchangeQueue, false, nil); err != nil {
+		return fmt.Errorf("bind %s: %w", UploadProcessQueue, err)
 	}
 
 	slog.Info("RabbitMq setup complete")
 	return nil
 }
 
-func (r *rabbitMQ) declareEmailQueue(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		EmailQueue,
-		true,
-		false,
-		false,
-		false,
-		amqp.Table{
-			"x-dead-letter-exchange":    "",
-			"x-dead-letter-routing-key": getDeadQueue(EmailQueue),
-		},
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareEmailQueueDead(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		getDeadQueue(EmailQueue),
-		true,
-		false,
-		false,
-		false,
-		nil,
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareProcessQueue(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		ProcessQueue,
-		true,
-		false,
-		false,
-		false,
-		amqp.Table{
-			"x-dead-letter-exchange":    "",
-			"x-dead-letter-routing-key": getDeadQueue(ProcessQueue),
-		},
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareProcessQueueDead(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		getDeadQueue(ProcessQueue),
-		true,
-		false,
-		false,
-		false,
-		nil,
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareSaveQueue(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		SaveQueue,
-		true,
-		false,
-		false,
-		false,
-		amqp.Table{
-			"x-dead-letter-exchange":    "",
-			"x-dead-letter-routing-key": getDeadQueue(SaveQueue),
-		},
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareSaveQueueDead(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		getDeadQueue(SaveQueue),
-		true,
-		false,
-		false,
-		false,
-		nil,
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareSaveRetryQueue(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		SaveRetryQueue,
-		true,
-		false,
-		false,
-		false,
-		amqp.Table{
-			"x-message-ttl":             int32(1000),
-			"x-dead-letter-exchange":    "",
-			"x-dead-letter-routing-key": SaveQueue,
-		},
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareSaveRetryQueueDead(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		getDeadQueue(SaveRetryQueue),
-		true,
-		false,
-		false,
-		false,
-		nil,
-	)
-	return err
-}
-
-func (r *rabbitMQ) declareUploadProcessQueue(ch *amqp.Channel, cnf *config.Minio) error {
-	if err := ch.ExchangeDeclare(
-		cnf.ExchangeQueue,
-		"fanout",
-		true,
-		false,
-		false,
-		false,
-		nil,
-	); err != nil {
-		return err
-	}
-	q, err := ch.QueueDeclare(
-		UploadProcessQueue,
-		true,
-		false,
-		false,
-		false,
-		amqp.Table{
-			"x-dead-letter-exchange":    "",
-			"x-dead-letter-routing-key": getDeadQueue(UploadProcessQueue),
-		},
-	)
-	if err != nil {
-		return err
-	}
-	return ch.QueueBind(q.Name, "", cnf.ExchangeQueue, false, nil)
-}
-
-func (r *rabbitMQ) declareUploadProcessQueueDead(ch *amqp.Channel) error {
-	_, err := ch.QueueDeclare(
-		getDeadQueue(UploadProcessQueue),
-		true,
-		false,
-		false,
-		false,
-		nil,
-	)
-	return err
-}
-
-func (r *rabbitMQ) channel() (*amqp.Channel, error) {
-	return r.conn.Channel()
-}
-
 func (r *rabbitMQ) CloseConsumerChannel(name string) error {
-	val, ok := r.consumerCh.Load(name)
+	val, ok := r.consumerCh.LoadAndDelete(name)
 	if !ok {
 		return fmt.Errorf("error on fetching consumer")
 	}
 	ch := val.(*amqp.Channel)
-
-	if err := ch.Close(); err != nil {
-		return err
+	if ch.IsClosed() {
+		return nil
 	}
-	r.consumerCh.Delete(name)
-	return nil
+	return ch.Close()
 }
 
 func (r *rabbitMQ) Close() error {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return nil
+	}
+	r.closed = true
+	close(r.done)
+	conn := r.conn
+	r.mu.Unlock()
+
 	r.consumerCh.Range(func(key, value any) bool {
-		ch := value.(*amqp.Channel)
-		if ch != nil {
-			ch.Close()
+		if ch, ok := value.(*amqp.Channel); ok && ch != nil && !ch.IsClosed() {
+			_ = ch.Close()
 		}
-		return true // continue
+		return true
 	})
 
-	if r.conn != nil && !r.conn.IsClosed() {
-		return r.conn.Close()
+	r.pubMu.Lock()
+	if r.pubCh != nil && !r.pubCh.IsClosed() {
+		_ = r.pubCh.Close()
+	}
+	r.pubMu.Unlock()
+
+	if conn != nil && !conn.IsClosed() {
+		return conn.Close()
 	}
 	return nil
 }

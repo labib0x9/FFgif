@@ -263,53 +263,37 @@ sequenceDiagram
 ├── dist/                           → Static frontend export
 ├── docs/                           → API specifications & documentation
 │   └── openapi.yaml                # OpenAPI 3.0 REST API definition
-├── internal/                       → Private application code
-│   ├── app/                        → Application use cases & services
-│   │   ├── auth/                   # Authentication service (signup, login, reset)
-│   │   ├── friend/                 # Friend requests & friendship management service
-│   │   ├── media/                  # Video upload, processing & GIF service
-│   │   ├── share/                  # GIF sharing & access control service
-│   │   └── user/                   # User profile & quota service
-│   ├── domain/                     → Core domain entities & repository interfaces
-│   │   ├── auth/                   # User, credential & verifier models
-│   │   ├── friend/                 # Friend entity models & repository interfaces
-│   │   ├── media/                  # GIF, upload & storage models
-│   │   ├── share/                  # GIF share models
-│   │   └── user/                   # Profile & quota models
-│   ├── port/                       → Port interfaces for external adapters
+├── internal/                       → Private application code, one package per feature
+│   ├── account/                    # Signup, login, reset, sessions, profile & quota
+│   ├── media/                      # Uploads, video processing, GIF conversion & library
+│   ├── share/                      # Share links and sharing GIFs with users
+│   ├── friend/                     # Friend requests & friendships
+│   │                               #   each feature: model.go, service files, http.go,
+│   │                               #   store_postgres.go, tests, mocks/
+│   ├── worker/                     → RabbitMQ consumers (conversion, preprocessing, email)
+│   ├── server/                     → HTTP server: middleware chain, routes, timeouts
+│   ├── static/                     → Frontend files, JSON 404s & /health
+│   ├── httpx/                      → Middleware (auth, CORS, rate limit, logging) & JSON helpers
+│   ├── security/                   → jwt, password (pepper + bcrypt), token (random tokens & ids)
+│   ├── apperr/                     → Errors shared by several features
+│   ├── port/                       → Contracts shared by several features
 │   │   ├── cache/                  # Cache & rate limiter interfaces
-│   │   ├── db/                     # Transaction manager interface
-│   │   ├── mailer/                 # Mailer interface
-│   │   ├── processor/              # Video & GIF processor interface
-│   │   └── queue/                  # Message queue interface
-│   ├── infra/                      → Infrastructure adapters & drivers
-│   │   ├── ffmpeg/                 # FFmpeg/FFprobe CLI wrapper
-│   │   ├── mailer/                 # SMTP / Mailtrap client
-│   │   ├── minio/                  # MinIO S3 object storage adapter
-│   │   ├── postgres/               # PostgreSQL repositories via sqlx
-│   │   ├── rabbitmq/               # RabbitMQ publisher & consumer
-│   │   └── redis/                  # Redis cache & Lua token bucket rate limiter
-│   ├── transport/                  → Transport layer
-│   │   └── http/                   → HTTP server & routing
-│   │       ├── handlers/           # HTTP handlers (auth, media, share, user, static)
-│   │       ├── httputil/           # JSON response & auth context helpers
-│   │       ├── middleware/         # Auth, CORS, rate limiter, logger middlewares
-│   │       └── server.go           # Server startup & routing configuration
-│   └── worker/                     → RabbitMQ consumers (conversion, preprocessing, email)
+│   │   └── queue/                  # Message queue interface & message types
+│   └── infra/                      → Adapters & drivers
+│       ├── ffmpeg/                 # FFmpeg/FFprobe wrapper (implements media.VideoProcessor)
+│       ├── mailer/                 # SMTP client
+│       ├── minio/                  # MinIO object storage
+│       ├── postgres/               # Connection, migrations, transactions (TxManager, Conn)
+│       ├── rabbitmq/               # RabbitMQ publisher & consumer
+│       └── redis/                  # Redis cache & Lua token bucket rate limiter
 ├── migrations/                     → PostgreSQL schema migration files
-├── pkg/                            → Shared reusable utility packages
-│   ├── apperr/                     # Standardized application domain error definitions
-│   ├── jwt/                        # JWT token generation & verification
-│   ├── password/                   # Bcrypt password hashing with pepper
-│   ├── random/                     # Cryptographic ID generator
-│   └── token/                      # Random token generator
 ├── scripts/                        → Automation & deployment scripts
 ├── tests/                          → Test suites
 │   └── integration/                # End-to-end and real infra integration tests
 │   └── zap/                        # Automated OWASP ZAP API security scanning
 ├── .env.example                    # Environment variables template
-├── docker-compose.yml              # Local multi-service orchestrator
-├── Dockerfile.postgres             # PostgreSQL container for testing
+├── docker-compose.yml              # Multi-service orchestrator (only 8080 and 9000 published)
+├── docker-compose.dev.yml          # Dev override: publishes backing services on 127.0.0.1
 ├── Dockerfile.api                  # api + frontend container
 ├── Dockerfile.bootstrap            # cli container
 ├── Dockerfile.minio                # minio container
@@ -340,9 +324,10 @@ cp .env.example .env
 | `VERSION` | `1.0.0` | Yes | Application release version |
 | `SERVICE_NAME` | `ffgif` | Yes | Service identifier name |
 | `ADDR` | `0.0.0.0` | Yes | Server bind address |
-| `PORT` | `8080` | Yes | HTTP server listening port |
-| `JWT_SECRET` | `secret-key` | Yes | Secret key used for signing & validating JWT tokens |
-| `HASH_PEPPER` | `pepper-string` | Yes | Secret pepper added before password hashing |
+| `PORT` | `8080` | No | HTTP server listening port (default 8080) |
+| `TRUST_PROXY` | `false` | No | Key rate limits by `X-Forwarded-For`; enable only behind a proxy that sets it |
+| `JWT_SECRET` | `openssl rand -base64 48` | API | Secret for signing JWTs; at least 32 bytes |
+| `HASH_PEPPER` | `change-me` | API | Secret pepper mixed into password hashes |
 | `BCRYPT_COST` | `12` | Yes | Work factor / cost for bcrypt hashing |
 | `PG_ADDRESS` | `postgres` | Yes | PostgreSQL host address |
 | `PG_PORT` | `5432` | Yes | PostgreSQL port |
@@ -350,28 +335,32 @@ cp .env.example .env
 | `PG_PASSWORD` | `secret` | Yes | PostgreSQL application password |
 | `PG_NAME` | `ffgif` | Yes | PostgreSQL database name |
 | `PG_SSLMODE` | `disable` | Yes | PostgreSQL SSL connection mode |
-| `PG_SUPERUSER` | `postgres` | Yes | Admin username for schema initialization and `pg_cron` |
-| `PG_SUPERDB` | `postgres` | Yes | Superuser default database name |
+| `PG_SUPERUSER` | `postgres` | Bootstrap | Admin username for creating the role and database |
+| `PG_SUPERPASSWORD` | `change-me` | Bootstrap | Admin password (Postgres no longer uses `trust` auth) |
+| `PG_SUPERDB` | `postgres` | Bootstrap | Superuser default database name |
 | `REDIS_ADDR` | `redis:6379` | Yes | Redis host and port for token blocklist, rate limiting & cache |
+| `REDIS_PASSWORD` | `change-me` | Yes | Redis password (`requirepass`) |
 | `RMQ_ADDR` | `rabbitmq:5672` | Yes | RabbitMQ broker address |
-| `RMQ_USER` | `guest` | Yes | RabbitMQ username |
-| `RMQ_PASS` | `guest` | Yes | RabbitMQ password |
+| `RMQ_USER` | `change-me` | Yes | RabbitMQ username (do not use `guest`) |
+| `RMQ_PASS` | `change-me` | Yes | RabbitMQ password |
 | `MINIO_ADDR` | `minio:9000` | Yes | Internal MinIO S3 API address |
 | `MINIO_ROOT_USER` | `minioadmin` | Yes | MinIO root administrator username |
 | `MINIO_ROOT_PASSWORD` | `minioadmin` | Yes | MinIO root administrator password |
+| `MINIO_PRESIGNED_USER` / `MINIO_PRESIGNED_PASSWORD` | | No | A narrower MinIO user for presigned URLs (defaults to root) |
+| `MINIO_MAX_UPLOAD_BYTES` | `104857600` | No | Upload size limit (100 MB); enforced on sized presigned URLs and by the worker |
 | `MINIO_TEMP_BUCKET` | `uploads` | Yes | S3 bucket for incoming video uploads and transient GIFs |
 | `MINIO_PERSIST_BUCKET`| `storage` | Yes | S3 bucket for permanently saved user GIFs and thumbnails |
 | `MINIO_TEMP_BUCKET_TTL_DAYS` | `1` | No | Automated lifecycle eviction period (days) for temp bucket |
 | `MINIO_API_CORS_ALLOW_ORIGIN`| `http://localhost:8080` | Yes | Allowed origins for direct browser S3 uploads and Cors validation |
 | `MINIO_NOTIFY_EXCHANGE` | `notify.upload.exchange` | Yes | RabbitMQ fanout exchange for MinIO `s3:ObjectCreated` events |
 | `MINIO_PUBLIC_ENDPOINT` | `127.0.0.1:9000` | Yes | Publicly reachable MinIO host for presigned URLs |
-| `EMAIL` | `verify@ffgif.com` | Yes | Sender email address for system notifications |
-| `SMTP_HOST` | `smtp.gmail.com` | Yes | SMTP server hostname |
-| `SMTP_PORT` | `587` | Yes | SMTP server port |
-| `SMTP_USER` | `ffgif@gmail.com` | Yes | SMTP authentication username |
-| `SMTP_PASS` | `app-password` | Yes | SMTP authentication password |
-| `MAILTRAP_USERNAME` | `mailtrap-user` | No | Mailtrap sandbox username (alternative to SMTP) |
-| `MAILTRAP_PASSWORD` | `mailtrap-pass` | No | Mailtrap sandbox password |
+| `EMAIL` | `noreply@example.com` | Worker | Sender email address for system notifications |
+| `SMTP_HOST` | `smtp.example.com` | Worker | SMTP server hostname |
+| `SMTP_PORT` | `587` | No | SMTP server port (default 587) |
+| `SMTP_USER` | `change-me` | Worker | SMTP authentication username |
+| `SMTP_PASS` | `change-me` | Worker | SMTP authentication password |
+
+"API", "Worker" and "Bootstrap" mean only that binary requires the value; each binary checks its own settings at startup and exits with a list of what is missing.
 
 ### Build And Run
 
@@ -386,6 +375,14 @@ docker compose up -d --build
 ```
 docker compose up
 ```
+
+Only the API (`8080`) and MinIO's S3 endpoint (`9000`, which browsers upload to directly) are published. To run the Go binaries on your host against the containers, add the dev override, which publishes Postgres, Redis, RabbitMQ and the MinIO console on `127.0.0.1` only:
+
+```
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq minio
+```
+
+`GET /health` reports database, cache, queue and storage, and answers 503 if any is down.
 
 ### Docker services
 
@@ -410,11 +407,7 @@ Pass: anonymous@ffgif
 ### Mail send
 
 ```
-Option 1: Mailtrap sandbox (good for local testing)
-→ sign up at https://mailtrap.io/
-→ use mailer.NewMailtrap(cnf)
-
-Option 2: Real SMTP (e.g. Gmail app password)
+SMTP (e.g. Mailtrap's sandbox SMTP for local testing, or a Gmail app password)
 → goto  https://myaccount.google.com/apppasswords
 → get new password for mail
 → use mailer.NewSmtpMailer(cnf)
@@ -426,19 +419,19 @@ Option 2: Real SMTP (e.g. Gmail app password)
 
 ### Unit & Package Tests (No Docker Required)
 
-Runs domain, application, transport, and utility unit tests using mocks:
+Runs the feature, HTTP and utility unit tests using mocks and in-memory fakes:
 
 ```bash
 # Run all unit and package tests
-go test -count=1 ./internal/... ./pkg/...
+go test -count=1 ./internal/...
 
 # Run with verbose output and coverage
-go test -v -cover ./internal/... ./pkg/...
+go test -v -cover ./internal/...
 
 # Run specific package tests
-go test -v ./internal/transport/http/...
-go test -v ./internal/app/auth/...
-go test -v ./internal/app/media/...
+go test -v ./internal/httpx/... ./internal/server/...
+go test -v ./internal/account/...
+go test -v ./internal/media/...
 go test -v ./internal/infra/ffmpeg/...
 ```
 

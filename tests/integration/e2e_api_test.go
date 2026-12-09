@@ -11,32 +11,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/labib0x9/ffgif/internal/security/jwt"
+	"github.com/labib0x9/ffgif/internal/security/password"
+
+	"github.com/labib0x9/ffgif/internal/httpx"
+	"github.com/labib0x9/ffgif/internal/server"
+	"github.com/labib0x9/ffgif/internal/static"
+
+	"github.com/labib0x9/ffgif/internal/share"
+
+	"github.com/labib0x9/ffgif/internal/media"
+
+	"github.com/labib0x9/ffgif/internal/account"
+
+	"github.com/labib0x9/ffgif/internal/friend"
+
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/labib0x9/ffgif/config"
-	authapp "github.com/labib0x9/ffgif/internal/app/auth"
-	friendapp "github.com/labib0x9/ffgif/internal/app/friend"
-	mediaapp "github.com/labib0x9/ffgif/internal/app/media"
-	shareapp "github.com/labib0x9/ffgif/internal/app/share"
-	userapp "github.com/labib0x9/ffgif/internal/app/user"
-	domainauth "github.com/labib0x9/ffgif/internal/domain/auth"
-	domainfriend "github.com/labib0x9/ffgif/internal/domain/friend"
-	domainmedia "github.com/labib0x9/ffgif/internal/domain/media"
-	domainshare "github.com/labib0x9/ffgif/internal/domain/share"
-	domainuser "github.com/labib0x9/ffgif/internal/domain/user"
 	portcache "github.com/labib0x9/ffgif/internal/port/cache"
-	domainprocessor "github.com/labib0x9/ffgif/internal/port/processor"
 	domainqueue "github.com/labib0x9/ffgif/internal/port/queue"
-	rest "github.com/labib0x9/ffgif/internal/transport/http"
-	authhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/auth"
-	friendhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/friend"
-	mediahandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/media"
-	sharehandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/share"
-	"github.com/labib0x9/ffgif/internal/transport/http/handlers/static"
-	userhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/user"
-	"github.com/labib0x9/ffgif/internal/transport/http/middleware"
-	jwtpkg "github.com/labib0x9/ffgif/pkg/jwt"
-	"github.com/labib0x9/ffgif/pkg/password"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
@@ -73,16 +67,7 @@ func (q *inMemoryQueue) PublishVideo(ctx context.Context, msg domainqueue.VideoM
 	q.PublishedVideos = append(q.PublishedVideos, msg)
 	return nil
 }
-func (q *inMemoryQueue) PublishSaveVideo(ctx context.Context, msg domainqueue.SaveVideoMessage) error {
-	return nil
-}
-func (q *inMemoryQueue) PublishRetrySaveVideo(ctx context.Context, msg domainqueue.SaveVideoMessage) error {
-	return nil
-}
 func (q *inMemoryQueue) ConsumeEmail(ctx context.Context, name string, concurrency int) (<-chan amqp.Delivery, error) {
-	return nil, nil
-}
-func (q *inMemoryQueue) ConsumeSave(ctx context.Context, name string, concurrency int) (<-chan amqp.Delivery, error) {
 	return nil, nil
 }
 func (q *inMemoryQueue) ConsumeVideo(ctx context.Context, name string, concurrency int) (<-chan amqp.Delivery, error) {
@@ -95,24 +80,24 @@ func (q *inMemoryQueue) Close() error                           { return nil }
 func (q *inMemoryQueue) CloseConsumerChannel(name string) error { return nil }
 
 type inMemoryAuthRepo struct {
-	users map[string]domainauth.User
+	users map[string]account.User
 }
 
-func (r *inMemoryAuthRepo) GetByEmail(ctx context.Context, email string) (domainauth.User, error) {
+func (r *inMemoryAuthRepo) GetByEmail(ctx context.Context, email string) (account.User, error) {
 	if u, ok := r.users[email]; ok {
 		return u, nil
 	}
-	return domainauth.User{}, domainauth.ErrInvalidCredential
+	return account.User{}, sql.ErrNoRows // like the postgres repository
 }
-func (r *inMemoryAuthRepo) GetById(ctx context.Context, id uuid.UUID) (domainauth.User, error) {
+func (r *inMemoryAuthRepo) GetById(ctx context.Context, id uuid.UUID) (account.User, error) {
 	for _, u := range r.users {
 		if u.Id == id {
 			return u, nil
 		}
 	}
-	return domainauth.User{}, domainauth.ErrInvalidCredential
+	return account.User{}, account.ErrInvalidCredential
 }
-func (r *inMemoryAuthRepo) Create(ctx context.Context, user domainauth.User) (domainauth.User, error) {
+func (r *inMemoryAuthRepo) Create(ctx context.Context, user account.User) (account.User, error) {
 	user.Id = uuid.New()
 	r.users[user.Email] = user
 	return user, nil
@@ -147,32 +132,32 @@ func (r *inMemoryAuthRepo) SetVerified(ctx context.Context, userId uuid.UUID) er
 	}
 	return nil
 }
-func (r *inMemoryAuthRepo) Upgrade(ctx context.Context, id string, user domainauth.User) (domainauth.User, error) {
+func (r *inMemoryAuthRepo) Upgrade(ctx context.Context, id string, user account.User) (account.User, error) {
 	return user, nil
 }
 
 type inMemoryVerifierRepo struct {
-	tokens map[string]domainauth.Verifier
+	tokens map[string]account.Verifier
 }
 
-func (r *inMemoryVerifierRepo) Create(ctx context.Context, verifier domainauth.Verifier) error {
+func (r *inMemoryVerifierRepo) Create(ctx context.Context, verifier account.Verifier) error {
 	verifier.Id = int64(len(r.tokens) + 1)
 	r.tokens[verifier.Token] = verifier
 	return nil
 }
-func (r *inMemoryVerifierRepo) GetByHash(ctx context.Context, tokenHash string) (domainauth.Verifier, error) {
+func (r *inMemoryVerifierRepo) GetByHash(ctx context.Context, tokenHash string) (account.Verifier, error) {
 	if v, ok := r.tokens[tokenHash]; ok {
 		return v, nil
 	}
-	return domainauth.Verifier{}, domainauth.ErrInvalidToken
+	return account.Verifier{}, account.ErrInvalidToken
 }
-func (r *inMemoryVerifierRepo) GetById(ctx context.Context, userId uuid.UUID) (domainauth.Verifier, error) {
+func (r *inMemoryVerifierRepo) GetById(ctx context.Context, userId uuid.UUID) (account.Verifier, error) {
 	for _, v := range r.tokens {
 		if v.UserId == userId {
 			return v, nil
 		}
 	}
-	return domainauth.Verifier{}, sql.ErrNoRows
+	return account.Verifier{}, sql.ErrNoRows
 }
 func (r *inMemoryVerifierRepo) Delete(ctx context.Context, id int64) error {
 	for hash, v := range r.tokens {
@@ -184,17 +169,17 @@ func (r *inMemoryVerifierRepo) Delete(ctx context.Context, id int64) error {
 }
 
 type inMemoryProfileRepo struct {
-	profiles map[string]domainuser.ProfileResponse
+	profiles map[string]account.ProfileResponse
 	authRepo *inMemoryAuthRepo
 }
 
-func (r *inMemoryProfileRepo) GetProfile(ctx context.Context, id string, forUpdate bool) (domainuser.ProfileResponse, error) {
+func (r *inMemoryProfileRepo) GetProfile(ctx context.Context, id string, forUpdate bool) (account.ProfileResponse, error) {
 	if p, ok := r.profiles[id]; ok {
 		return p, nil
 	}
-	return domainuser.ProfileResponse{Username: "default", Email: "default@example.com", UpdatedAt: time.Now()}, nil
+	return account.ProfileResponse{Username: "default", Email: "default@example.com", UpdatedAt: time.Now()}, nil
 }
-func (r *inMemoryProfileRepo) UpdateProfile(ctx context.Context, req domainuser.ProfileUpdateRequest, id string) (domainuser.ProfileResponse, error) {
+func (r *inMemoryProfileRepo) UpdateProfile(ctx context.Context, req account.ProfileUpdateRequest, id string) (account.ProfileResponse, error) {
 	p := r.profiles[id]
 	if req.Username != nil {
 		p.Username = *req.Username
@@ -212,7 +197,7 @@ func (r *inMemoryProfileRepo) UpdateProfile(ctx context.Context, req domainuser.
 	r.profiles[id] = p
 	return p, nil
 }
-func (r *inMemoryProfileRepo) SetProfile(ctx context.Context, profile domainuser.Profile) error {
+func (r *inMemoryProfileRepo) SetProfile(ctx context.Context, profile account.Profile) error {
 	return nil
 }
 func (r *inMemoryProfileRepo) ChangePassword(ctx context.Context, userId string, hash string) error {
@@ -225,27 +210,27 @@ func (r *inMemoryProfileRepo) ChangePassword(ctx context.Context, userId string,
 
 type inMemoryQuotaRepo struct{}
 
-func (r *inMemoryQuotaRepo) Create(ctx context.Context, quota domainuser.Quota) error { return nil }
-func (r *inMemoryQuotaRepo) GetById(ctx context.Context, userId string) (*domainuser.Quota, error) {
-	return &domainuser.Quota{TotalBytes: 1024 * 1024 * 100, GifCount: 20, GitLimit: 50}, nil
+func (r *inMemoryQuotaRepo) Create(ctx context.Context, quota account.Quota) error { return nil }
+func (r *inMemoryQuotaRepo) GetById(ctx context.Context, userId string) (*account.Quota, error) {
+	return &account.Quota{TotalBytes: 1024 * 1024 * 100, GifCount: 20, GitLimit: 50}, nil
 }
 func (r *inMemoryQuotaRepo) IncrementUsage(ctx context.Context, userId string, addBytes, addGifCount int) (bool, error) {
 	return true, nil
 }
 
 type inMemoryGifRepo struct {
-	gifs map[string]domainmedia.Gif
+	gifs map[string]media.Gif
 }
 
-func (r *inMemoryGifRepo) Create(ctx context.Context, gif domainmedia.Gif) error {
+func (r *inMemoryGifRepo) Create(ctx context.Context, gif media.Gif) error {
 	r.gifs[gif.Key] = gif
 	return nil
 }
-func (r *inMemoryGifRepo) Get(ctx context.Context, user_id string, status string, limit int, offset int) ([]domainmedia.GifResponse, error) {
-	var results []domainmedia.GifResponse
+func (r *inMemoryGifRepo) Get(ctx context.Context, user_id string, status string, limit int, offset int) ([]media.GifResponse, error) {
+	var results []media.GifResponse
 	for _, g := range r.gifs {
 		if g.UserId == user_id {
-			results = append(results, domainmedia.GifResponse{
+			results = append(results, media.GifResponse{
 				Key:      g.Key,
 				Url:      "https://minio.local/gifs/" + g.Key,
 				Download: g.Download,
@@ -253,7 +238,7 @@ func (r *inMemoryGifRepo) Get(ctx context.Context, user_id string, status string
 		}
 	}
 	if offset > len(results) {
-		return []domainmedia.GifResponse{}, nil
+		return []media.GifResponse{}, nil
 	}
 	results = results[offset:]
 	if limit > 0 && len(results) > limit {
@@ -261,9 +246,9 @@ func (r *inMemoryGifRepo) Get(ctx context.Context, user_id string, status string
 	}
 	return results, nil
 }
-func (r *inMemoryGifRepo) GetByKey(ctx context.Context, key string, forUpdate bool) (domainmedia.GifResponse, error) {
+func (r *inMemoryGifRepo) GetByKey(ctx context.Context, key string, forUpdate bool) (media.GifResponse, error) {
 	if g, ok := r.gifs[key]; ok {
-		return domainmedia.GifResponse{
+		return media.GifResponse{
 			Key:          g.Key,
 			Name:         g.Name,
 			Status:       g.Status,
@@ -275,16 +260,16 @@ func (r *inMemoryGifRepo) GetByKey(ctx context.Context, key string, forUpdate bo
 			UpdatedAt:    g.UpdatedAt,
 		}, nil
 	}
-	return domainmedia.GifResponse{}, sql.ErrNoRows
+	return media.GifResponse{}, sql.ErrNoRows
 }
-func (r *inMemoryGifRepo) GetRecents(ctx context.Context, user_id string) ([]domainmedia.GifResponse, error) {
+func (r *inMemoryGifRepo) GetRecents(ctx context.Context, user_id string) ([]media.GifResponse, error) {
 	return r.Get(ctx, user_id, "all", 10, 0)
 }
 func (r *inMemoryGifRepo) Delete(ctx context.Context, key string) error {
 	delete(r.gifs, key)
 	return nil
 }
-func (r *inMemoryGifRepo) Update(ctx context.Context, key string, req domainmedia.GifUpdateRequest) (domainmedia.GifResponse, error) {
+func (r *inMemoryGifRepo) Update(ctx context.Context, key string, req media.GifUpdateRequest) (media.GifResponse, error) {
 	if g, ok := r.gifs[key]; ok {
 		if req.Name != nil {
 			g.Name = *req.Name
@@ -297,7 +282,7 @@ func (r *inMemoryGifRepo) Update(ctx context.Context, key string, req domainmedi
 		}
 		g.UpdatedAt = time.Now()
 		r.gifs[key] = g
-		return domainmedia.GifResponse{
+		return media.GifResponse{
 			Key:          g.Key,
 			Name:         g.Name,
 			Status:       g.Status,
@@ -309,7 +294,7 @@ func (r *inMemoryGifRepo) Update(ctx context.Context, key string, req domainmedi
 			UpdatedAt:    g.UpdatedAt,
 		}, nil
 	}
-	return domainmedia.GifResponse{}, sql.ErrNoRows
+	return media.GifResponse{}, sql.ErrNoRows
 }
 func (r *inMemoryGifRepo) SaveRecent(ctx context.Context, key string) error { return nil }
 func (r *inMemoryGifRepo) IncrementDownload(ctx context.Context, key string) error {
@@ -329,26 +314,26 @@ func (r *inMemoryGifRepo) GetOwner(ctx context.Context, key string) (string, err
 }
 
 type inMemoryShareRepo struct {
-	shares      map[string]domainshare.Share
-	shareTokens map[string]domainshare.ShareByToken
+	shares      map[string]share.Share
+	shareTokens map[string]share.ShareByToken
 }
 
-func (r *inMemoryShareRepo) Create(ctx context.Context, gif domainshare.Share) error {
+func (r *inMemoryShareRepo) Create(ctx context.Context, gif share.Share) error {
 	r.shares[gif.GifKey+":"+gif.SharedWith] = gif
 	return nil
 }
-func (r *inMemoryShareRepo) CreateByToken(ctx context.Context, gif domainshare.ShareByToken) error {
+func (r *inMemoryShareRepo) CreateByToken(ctx context.Context, gif share.ShareByToken) error {
 	if r.shareTokens == nil {
-		r.shareTokens = make(map[string]domainshare.ShareByToken)
+		r.shareTokens = make(map[string]share.ShareByToken)
 	}
 	r.shareTokens[gif.Token] = gif
 	return nil
 }
-func (r *inMemoryShareRepo) Get(ctx context.Context, userID string) ([]domainshare.GifResponse, error) {
-	var list []domainshare.GifResponse
+func (r *inMemoryShareRepo) Get(ctx context.Context, userID string) ([]share.GifResponse, error) {
+	var list []share.GifResponse
 	for _, s := range r.shares {
 		if s.OwnerID == userID || s.SharedWith == userID {
-			list = append(list, domainshare.GifResponse{
+			list = append(list, share.GifResponse{
 				GifKey:     s.GifKey,
 				OwnerID:    s.OwnerID,
 				SharedWith: s.SharedWith,
@@ -358,17 +343,17 @@ func (r *inMemoryShareRepo) Get(ctx context.Context, userID string) ([]domainsha
 	}
 	return list, nil
 }
-func (r *inMemoryShareRepo) GetByToken(ctx context.Context, token string) (domainshare.GifTokenResponse, error) {
+func (r *inMemoryShareRepo) GetByToken(ctx context.Context, token string) (share.GifTokenResponse, error) {
 	if r.shareTokens != nil {
 		if st, ok := r.shareTokens[token]; ok {
-			return domainshare.GifTokenResponse{
+			return share.GifTokenResponse{
 				GifKey:    st.GifKey,
 				ExpiresAt: st.ExpiresAt,
 				CreatedAt: st.CreatedAt,
 			}, nil
 		}
 	}
-	return domainshare.GifTokenResponse{}, sql.ErrNoRows
+	return share.GifTokenResponse{}, sql.ErrNoRows
 }
 func (r *inMemoryShareRepo) GetOwner(ctx context.Context, user string, key string) (string, error) {
 	for _, s := range r.shares {
@@ -384,18 +369,18 @@ func (r *inMemoryShareRepo) Delete(ctx context.Context, key, shareWithId string)
 }
 
 type inMemoryFriendRepo struct {
-	friendships map[string]domainfriend.Friendship
+	friendships map[string]friend.Friendship
 }
 
-func (r *inMemoryFriendRepo) Create(ctx context.Context, requesterID, addresseeID string) (domainfriend.Friendship, error) {
+func (r *inMemoryFriendRepo) Create(ctx context.Context, requesterID, addresseeID string) (friend.Friendship, error) {
 	if r.friendships == nil {
-		r.friendships = make(map[string]domainfriend.Friendship)
+		r.friendships = make(map[string]friend.Friendship)
 	}
-	f := domainfriend.Friendship{
+	f := friend.Friendship{
 		ID:          uuid.New().String(),
 		RequesterID: requesterID,
 		AddresseeID: addresseeID,
-		Status:      domainfriend.StatusPending,
+		Status:      friend.StatusPending,
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
@@ -410,55 +395,55 @@ func (r *inMemoryFriendRepo) Exists(ctx context.Context, userA, userB string) (b
 	}
 	return false, nil
 }
-func (r *inMemoryFriendRepo) UpdateStatus(ctx context.Context, id string, status string, actingUserID string) (domainfriend.Friendship, error) {
+func (r *inMemoryFriendRepo) UpdateStatus(ctx context.Context, id string, status string, actingUserID string) (friend.Friendship, error) {
 	if f, ok := r.friendships[id]; ok {
 		if f.AddresseeID != actingUserID {
-			return domainfriend.Friendship{}, domainfriend.ErrNotAuthorized
+			return friend.Friendship{}, friend.ErrNotAuthorized
 		}
 		f.Status = status
 		f.UpdatedAt = time.Now()
 		r.friendships[id] = f
 		return f, nil
 	}
-	return domainfriend.Friendship{}, sql.ErrNoRows
+	return friend.Friendship{}, sql.ErrNoRows
 }
 func (r *inMemoryFriendRepo) Delete(ctx context.Context, id string, actingUserID string) error {
 	if f, ok := r.friendships[id]; ok {
 		if f.RequesterID != actingUserID && f.AddresseeID != actingUserID {
-			return domainfriend.ErrNotAuthorized
+			return friend.ErrNotAuthorized
 		}
 		delete(r.friendships, id)
 		return nil
 	}
 	return sql.ErrNoRows
 }
-func (r *inMemoryFriendRepo) ListFriends(ctx context.Context, userID string) ([]domainfriend.FriendResponse, error) {
-	var list []domainfriend.FriendResponse
+func (r *inMemoryFriendRepo) ListFriends(ctx context.Context, userID string) ([]friend.FriendResponse, error) {
+	var list []friend.FriendResponse
 	for _, f := range r.friendships {
-		if f.Status == domainfriend.StatusAccepted {
+		if f.Status == friend.StatusAccepted {
 			if f.RequesterID == userID {
-				list = append(list, domainfriend.FriendResponse{UserID: f.AddresseeID, Status: f.Status, CreatedAt: f.CreatedAt})
+				list = append(list, friend.FriendResponse{UserID: f.AddresseeID, Status: f.Status, CreatedAt: f.CreatedAt})
 			} else if f.AddresseeID == userID {
-				list = append(list, domainfriend.FriendResponse{UserID: f.RequesterID, Status: f.Status, CreatedAt: f.CreatedAt})
+				list = append(list, friend.FriendResponse{UserID: f.RequesterID, Status: f.Status, CreatedAt: f.CreatedAt})
 			}
 		}
 	}
 	return list, nil
 }
-func (r *inMemoryFriendRepo) ListPendingIncoming(ctx context.Context, userID string) ([]domainfriend.FriendResponse, error) {
-	var list []domainfriend.FriendResponse
+func (r *inMemoryFriendRepo) ListPendingIncoming(ctx context.Context, userID string) ([]friend.FriendResponse, error) {
+	var list []friend.FriendResponse
 	for _, f := range r.friendships {
-		if f.Status == domainfriend.StatusPending && f.AddresseeID == userID {
-			list = append(list, domainfriend.FriendResponse{UserID: f.RequesterID, Status: f.Status, CreatedAt: f.CreatedAt})
+		if f.Status == friend.StatusPending && f.AddresseeID == userID {
+			list = append(list, friend.FriendResponse{UserID: f.RequesterID, Status: f.Status, CreatedAt: f.CreatedAt})
 		}
 	}
 	return list, nil
 }
-func (r *inMemoryFriendRepo) GetByID(ctx context.Context, id string) (domainfriend.Friendship, error) {
+func (r *inMemoryFriendRepo) GetByID(ctx context.Context, id string) (friend.Friendship, error) {
 	if f, ok := r.friendships[id]; ok {
 		return f, nil
 	}
-	return domainfriend.Friendship{}, sql.ErrNoRows
+	return friend.Friendship{}, sql.ErrNoRows
 }
 
 type inMemoryStorageRepo struct{}
@@ -466,19 +451,23 @@ type inMemoryStorageRepo struct{}
 func (s *inMemoryStorageRepo) Create(ctx context.Context, key string, expirey time.Duration) (*url.URL, error) {
 	return url.Parse("https://minio.local/upload/" + key)
 }
+func (s *inMemoryStorageRepo) CreateSized(ctx context.Context, key string, expirey time.Duration, size int64) (*url.URL, error) {
+	return url.Parse("https://minio.local/upload/" + key)
+}
+func (s *inMemoryStorageRepo) StatRaw(ctx context.Context, key string) (media.Info, error) {
+	return media.Info{Size: 1024, ContentType: "video/mp4", UploadedAt: time.Now()}, nil
+}
+func (s *inMemoryStorageRepo) DeleteRaw(ctx context.Context, key string) error { return nil }
 func (s *inMemoryStorageRepo) Download(ctx context.Context, key string, expirey time.Duration) (*url.URL, error) {
 	return url.Parse("https://minio.local/download/" + key)
 }
 func (s *inMemoryStorageRepo) IsExists(ctx context.Context, key string) (bool, error) {
 	return true, nil
 }
-func (s *inMemoryStorageRepo) Status(ctx context.Context, key string) (domainmedia.Info, error) {
-	return domainmedia.Info{Size: 1024, ContentType: "video/mp4", UploadedAt: time.Now()}, nil
+func (s *inMemoryStorageRepo) Status(ctx context.Context, key string) (media.Info, error) {
+	return media.Info{Size: 1024, ContentType: "video/mp4", UploadedAt: time.Now()}, nil
 }
 
-//	func (s *inMemoryStorageRepo) GetObject(ctx context.Context, start, end int64, key string) (domainmedia.Object, error) {
-//		return domainmedia.Object{}, nil
-//	}
 func (s *inMemoryStorageRepo) DownloadLocal(ctx context.Context, key, destPath string) error {
 	return nil
 }
@@ -497,11 +486,11 @@ func (s *inMemoryStorageRepo) GetThumbnailURL(ctx context.Context, key string) (
 }
 
 type inMemoryLastVideoRepo struct {
-	lastUploads map[string]domainmedia.LastUploadResponse
+	lastUploads map[string]media.LastUploadResponse
 }
 
-func (r *inMemoryLastVideoRepo) Create(ctx context.Context, upload domainmedia.LastUpload) error {
-	r.lastUploads[upload.UserID.String()] = domainmedia.LastUploadResponse{
+func (r *inMemoryLastVideoRepo) Create(ctx context.Context, upload media.LastUpload) error {
+	r.lastUploads[upload.UserID.String()] = media.LastUploadResponse{
 		UserID:      upload.UserID,
 		FileKey:     upload.FileKey,
 		Filename:    upload.Filename,
@@ -509,27 +498,27 @@ func (r *inMemoryLastVideoRepo) Create(ctx context.Context, upload domainmedia.L
 	}
 	return nil
 }
-func (r *inMemoryLastVideoRepo) GetLastVideo(ctx context.Context, user_id string) (domainmedia.LastUploadResponse, error) {
+func (r *inMemoryLastVideoRepo) GetLastVideo(ctx context.Context, user_id string) (media.LastUploadResponse, error) {
 	if last, ok := r.lastUploads[user_id]; ok {
 		return last, nil
 	}
-	return domainmedia.LastUploadResponse{}, sql.ErrNoRows
+	return media.LastUploadResponse{}, sql.ErrNoRows
 }
 
 type inMemoryJobRepo struct {
-	jobs map[string]*domainmedia.Job
+	jobs map[string]*media.Job
 }
 
-func (r *inMemoryJobRepo) Create(ctx context.Context, job domainmedia.Job) error {
+func (r *inMemoryJobRepo) Create(ctx context.Context, job media.Job) error {
 	r.jobs[job.ID] = &job
 	return nil
 }
 
-func (r *inMemoryJobRepo) GetByID(ctx context.Context, id string) (*domainmedia.Job, error) {
+func (r *inMemoryJobRepo) GetByID(ctx context.Context, id string) (*media.Job, error) {
 	if j, ok := r.jobs[id]; ok {
 		return j, nil
 	}
-	return nil, domainmedia.ErrJobNotFound
+	return nil, media.ErrJobNotFound
 }
 
 func (r *inMemoryJobRepo) UpdateStatus(ctx context.Context, id string, status string, progress int, resultKey string, errMsg string) error {
@@ -541,11 +530,11 @@ func (r *inMemoryJobRepo) UpdateStatus(ctx context.Context, id string, status st
 		j.UpdatedAt = time.Now()
 		return nil
 	}
-	return domainmedia.ErrJobNotFound
+	return media.ErrJobNotFound
 }
 
-func (r *inMemoryJobRepo) GetByUserID(ctx context.Context, userID string, limit, offset int) ([]domainmedia.Job, error) {
-	var res []domainmedia.Job
+func (r *inMemoryJobRepo) GetByUserID(ctx context.Context, userID string, limit, offset int) ([]media.Job, error) {
+	var res []media.Job
 	for _, j := range r.jobs {
 		if j.UserID == userID {
 			res = append(res, *j)
@@ -556,14 +545,14 @@ func (r *inMemoryJobRepo) GetByUserID(ctx context.Context, userID string, limit,
 
 type inMemoryProcessor struct{}
 
-func (p *inMemoryProcessor) Process(ctx context.Context, JobId string, Key string, Start float32, End float32, Width int, FPS int, Loop bool) (*domainprocessor.JobResult, error) {
-	return &domainprocessor.JobResult{
+func (p *inMemoryProcessor) Process(ctx context.Context, JobId string, Key string, Start float32, End float32, Width int, FPS int, Loop bool) (*media.JobResult, error) {
+	return &media.JobResult{
 		GifKey:   "converted_" + JobId + ".gif",
 		ThumbKey: "thumb_" + JobId + ".jpg",
 	}, nil
 }
-func (p *inMemoryProcessor) PreProcess(ctx context.Context, key string) (*domainprocessor.PrePrecessedResult, error) {
-	return &domainprocessor.PrePrecessedResult{
+func (p *inMemoryProcessor) PreProcess(ctx context.Context, key string) (*media.PreProcessResult, error) {
+	return &media.PreProcessResult{
 		VideoKey:     "preprocessed_" + key,
 		ThumbnailKey: "thumb_" + key + ".jpg",
 		ContentType:  "video/mp4",
@@ -586,19 +575,19 @@ func (t *inMemoryTx) WithRC(ctx context.Context, fn func(ctx context.Context) (a
 
 func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	jwtSecret := []byte("integration-test-secret-key-32bytes")
-	jwtProvider := jwtpkg.NewJwt(jwtSecret)
+	jwtProvider := jwt.NewJwt(jwtSecret)
 	hasher := password.NewHasher("test-pepper", 10)
 	cache := newInMemoryCache()
 	queue := &inMemoryQueue{}
-	authRepo := &inMemoryAuthRepo{users: make(map[string]domainauth.User)}
-	verifierRepo := &inMemoryVerifierRepo{tokens: make(map[string]domainauth.Verifier)}
-	profileRepo := &inMemoryProfileRepo{profiles: make(map[string]domainuser.ProfileResponse), authRepo: authRepo}
+	authRepo := &inMemoryAuthRepo{users: make(map[string]account.User)}
+	verifierRepo := &inMemoryVerifierRepo{tokens: make(map[string]account.Verifier)}
+	profileRepo := &inMemoryProfileRepo{profiles: make(map[string]account.ProfileResponse), authRepo: authRepo}
 	quotaRepo := &inMemoryQuotaRepo{}
-	gifRepo := &inMemoryGifRepo{gifs: make(map[string]domainmedia.Gif)}
-	shareRepo := &inMemoryShareRepo{shares: make(map[string]domainshare.Share)}
-	jobRepo := &inMemoryJobRepo{jobs: make(map[string]*domainmedia.Job)}
+	gifRepo := &inMemoryGifRepo{gifs: make(map[string]media.Gif)}
+	shareRepo := &inMemoryShareRepo{shares: make(map[string]share.Share)}
+	jobRepo := &inMemoryJobRepo{jobs: make(map[string]*media.Job)}
 	storage := &inMemoryStorageRepo{}
-	lastVideoRepo := &inMemoryLastVideoRepo{lastUploads: make(map[string]domainmedia.LastUploadResponse)}
+	lastVideoRepo := &inMemoryLastVideoRepo{lastUploads: make(map[string]media.LastUploadResponse)}
 	proc := &inMemoryProcessor{}
 	txManager := &inMemoryTx{}
 
@@ -608,27 +597,27 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		JwtSecret: jwtSecret,
 	}
 
-	middlewares := middleware.NewMiddlewares(cnf, cache, *jwtProvider)
+	middlewares := httpx.NewMiddlewares(cnf, cache, *jwtProvider)
 	val := validator.New()
 
-	authService := authapp.NewService(
+	authService := account.NewAuthService(
 		authRepo, verifierRepo, profileRepo, nil, quotaRepo,
 		cache, queue, *jwtProvider, *hasher, txManager,
 	)
-	userService := userapp.NewService(profileRepo, quotaRepo, authRepo, txManager, *hasher)
-	mediaService := mediaapp.NewService(quotaRepo, gifRepo, shareRepo, lastVideoRepo, jobRepo, storage, txManager, queue, cache, proc, cnf)
-	shareService := shareapp.NewService(authRepo, gifRepo, shareRepo, storage, queue)
-	friendRepo := &inMemoryFriendRepo{friendships: make(map[string]domainfriend.Friendship)}
-	friendService := friendapp.NewService(friendRepo)
+	userService := account.NewUserService(profileRepo, quotaRepo, authRepo, txManager, *hasher)
+	mediaService := media.NewService(quotaRepo, gifRepo, shareRepo, lastVideoRepo, jobRepo, storage, txManager, queue, cache, proc, cnf)
+	shareService := share.NewService(authRepo, gifRepo, shareRepo, storage, queue)
+	friendRepo := &inMemoryFriendRepo{friendships: make(map[string]friend.Friendship)}
+	friendService := friend.NewService(friendRepo)
 
-	authH := authhandler.NewHandler(authService, middlewares, val)
-	userH := userhandler.NewHandler(userService, middlewares, val)
-	mediaH := mediahandler.NewHandler(mediaService, middlewares, val)
-	shareH := sharehandler.NewHandler(shareService, middlewares, val)
-	friendH := friendhandler.NewHandler(friendService, middlewares, val)
+	authH := account.NewAuthHandler(authService, middlewares, val)
+	userH := account.NewUserHandler(userService, middlewares, val)
+	mediaH := media.NewHandler(mediaService, middlewares, val)
+	shareH := share.NewHandler(shareService, middlewares, val)
+	friendH := friend.NewHandler(friendService, middlewares, val)
 	staticH := static.NewHandler(nil, nil, nil, nil)
 
-	_ = rest.NewServer(authH, mediaH, shareH, friendH, userH, staticH)
+	_ = server.NewServer(authH, mediaH, shareH, friendH, userH, staticH)
 
 	// 1. Signup User 1
 	signupPayload, _ := json.Marshal(map[string]string{
@@ -709,15 +698,29 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		t.Fatalf("Upload presign failed: %d", uploadRec.Code)
 	}
 
-	var uploadResp domainmedia.UploadResult
+	var uploadResp media.UploadResult
 	json.NewDecoder(uploadRec.Body).Decode(&uploadResp)
 	if uploadResp.Key == "" {
 		t.Fatalf("Expected non-empty upload key")
 	}
 
+	// 6b. Simulate the upload worker: it transcodes the raw upload and
+	// records the processed video as the user's last upload. Only that
+	// processed key can be converted.
+	if err := mediaService.ProcessAndSave(context.Background(), uploadResp.Key); err != nil {
+		t.Fatalf("upload processing failed: %v", err)
+	}
+	var processedKey string
+	for _, last := range lastVideoRepo.lastUploads {
+		processedKey = last.FileKey
+	}
+	if processedKey == "" {
+		t.Fatal("no processed upload was recorded")
+	}
+
 	// 7. Submit Convert Job
 	convertPayload, _ := json.Marshal(map[string]any{
-		"upload_key": uploadResp.Key,
+		"upload_key": processedKey,
 		"start_time": 0.0,
 		"end_time":   3.0,
 		"fps":        15,
@@ -761,9 +764,10 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	if statusRec.Code != http.StatusOK {
 		t.Fatalf("ConversionStatus failed: %d", statusRec.Code)
 	}
-	var convStatus mediaapp.StatusResult
+	var convStatus media.StatusResult
 	json.NewDecoder(statusRec.Body).Decode(&convStatus)
-	if convStatus.Status != "completed" || convStatus.GifId == "" {
+	// Postgres records "done"; the frontend accepts "done" and "completed".
+	if (convStatus.Status != "done" && convStatus.Status != "completed") || convStatus.GifId == "" {
 		t.Fatalf("Expected completed status with GifId, got %+v", convStatus)
 	}
 	generatedGifKey := convStatus.GifId
@@ -879,15 +883,15 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 func TestE2E_UnauthorizedAndEdgeCases(t *testing.T) {
 	jwtSecret := []byte("integration-test-secret-key-32bytes")
-	jwtProvider := jwtpkg.NewJwt(jwtSecret)
+	jwtProvider := jwt.NewJwt(jwtSecret)
 	cache := newInMemoryCache()
 	cnf := &config.Config{Addr: "127.0.0.1", Port: 8080, JwtSecret: jwtSecret}
-	middlewares := middleware.NewMiddlewares(cnf, cache, *jwtProvider)
+	middlewares := httpx.NewMiddlewares(cnf, cache, *jwtProvider)
 	val := validator.New()
 
-	authRepo := &inMemoryAuthRepo{users: make(map[string]domainauth.User)}
-	userService := userapp.NewService(&inMemoryProfileRepo{}, &inMemoryQuotaRepo{}, authRepo, &inMemoryTx{}, *password.NewHasher("p", 10))
-	userH := userhandler.NewHandler(userService, middlewares, val)
+	authRepo := &inMemoryAuthRepo{users: make(map[string]account.User)}
+	userService := account.NewUserService(&inMemoryProfileRepo{}, &inMemoryQuotaRepo{}, authRepo, &inMemoryTx{}, *password.NewHasher("p", 10))
+	userH := account.NewUserHandler(userService, middlewares, val)
 
 	// 1. Unauthenticated Request to Protected Route
 	req := httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
@@ -910,7 +914,7 @@ func TestE2E_UnauthorizedAndEdgeCases(t *testing.T) {
 
 	// 3. Request with Blocklisted Token
 	validToken, _ := jwtProvider.Create("Blocked User", "blocked-id", "block@example.com", "user")
-	cache.Set(context.Background(), "token_blocklist:"+validToken, "1", time.Hour)
+	cache.Set(context.Background(), jwt.BlocklistKey(validToken), "1", time.Hour)
 
 	req = httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
 	req.Header.Set("Authorization", "Bearer "+validToken)

@@ -100,21 +100,6 @@ func (mr *MockQueueMockRecorder) ConsumeRawVideo(ctx, name, concurrency any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConsumeRawVideo", reflect.TypeOf((*MockQueue)(nil).ConsumeRawVideo), ctx, name, concurrency)
 }
 
-// ConsumeSave mocks base method.
-func (m *MockQueue) ConsumeSave(ctx context.Context, name string, concurrency int) (<-chan amqp091.Delivery, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ConsumeSave", ctx, name, concurrency)
-	ret0, _ := ret[0].(<-chan amqp091.Delivery)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ConsumeSave indicates an expected call of ConsumeSave.
-func (mr *MockQueueMockRecorder) ConsumeSave(ctx, name, concurrency any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConsumeSave", reflect.TypeOf((*MockQueue)(nil).ConsumeSave), ctx, name, concurrency)
-}
-
 // ConsumeVideo mocks base method.
 func (m *MockQueue) ConsumeVideo(ctx context.Context, name string, concurrency int) (<-chan amqp091.Delivery, error) {
 	m.ctrl.T.Helper()
@@ -142,34 +127,6 @@ func (m *MockQueue) PublishEmail(ctx context.Context, msg queue.EmailMessage) er
 func (mr *MockQueueMockRecorder) PublishEmail(ctx, msg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishEmail", reflect.TypeOf((*MockQueue)(nil).PublishEmail), ctx, msg)
-}
-
-// PublishRetrySaveVideo mocks base method.
-func (m *MockQueue) PublishRetrySaveVideo(ctx context.Context, msg queue.SaveVideoMessage) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PublishRetrySaveVideo", ctx, msg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// PublishRetrySaveVideo indicates an expected call of PublishRetrySaveVideo.
-func (mr *MockQueueMockRecorder) PublishRetrySaveVideo(ctx, msg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishRetrySaveVideo", reflect.TypeOf((*MockQueue)(nil).PublishRetrySaveVideo), ctx, msg)
-}
-
-// PublishSaveVideo mocks base method.
-func (m *MockQueue) PublishSaveVideo(ctx context.Context, msg queue.SaveVideoMessage) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PublishSaveVideo", ctx, msg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// PublishSaveVideo indicates an expected call of PublishSaveVideo.
-func (mr *MockQueueMockRecorder) PublishSaveVideo(ctx, msg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishSaveVideo", reflect.TypeOf((*MockQueue)(nil).PublishSaveVideo), ctx, msg)
 }
 
 // PublishVideo mocks base method.

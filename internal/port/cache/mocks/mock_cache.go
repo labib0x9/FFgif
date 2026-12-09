@@ -95,7 +95,7 @@ func (m *MockRateLimiter) EXPECT() *MockRateLimiterMockRecorder {
 }
 
 // RunScript mocks base method.
-func (m *MockRateLimiter) RunScript(ctx context.Context, key string, capacity, rate int, now int64) (any, error) {
+func (m *MockRateLimiter) RunScript(ctx context.Context, key string, capacity int, rate float64, now int64) (any, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RunScript", ctx, key, capacity, rate, now)
 	ret0, _ := ret[0].(any)

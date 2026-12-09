@@ -2,17 +2,29 @@ package main
 
 import (
 	"context"
+	"log/slog"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/labib0x9/ffgif/internal/security/jwt"
+	"github.com/labib0x9/ffgif/internal/security/password"
+
+	"github.com/labib0x9/ffgif/internal/httpx"
+	"github.com/labib0x9/ffgif/internal/server"
+	"github.com/labib0x9/ffgif/internal/static"
+
+	"github.com/labib0x9/ffgif/internal/share"
+
+	"github.com/labib0x9/ffgif/internal/media"
+
+	"github.com/labib0x9/ffgif/internal/account"
+
+	"github.com/labib0x9/ffgif/internal/friend"
+
 	"github.com/go-playground/validator/v10"
 	"github.com/labib0x9/ffgif/config"
-	authapp "github.com/labib0x9/ffgif/internal/app/auth"
-	friendapp "github.com/labib0x9/ffgif/internal/app/friend"
-	mediaapp "github.com/labib0x9/ffgif/internal/app/media"
-	shareapp "github.com/labib0x9/ffgif/internal/app/share"
-	userapp "github.com/labib0x9/ffgif/internal/app/user"
 	"github.com/labib0x9/ffgif/internal/infra/ffmpeg"
 	"github.com/labib0x9/ffgif/internal/infra/minio"
 	"github.com/labib0x9/ffgif/internal/infra/postgres"
@@ -20,20 +32,21 @@ import (
 	"github.com/labib0x9/ffgif/internal/infra/redis"
 	"github.com/labib0x9/ffgif/internal/infra/redis/cache"
 	ratelimitter "github.com/labib0x9/ffgif/internal/infra/redis/rate_limiter"
-	rest "github.com/labib0x9/ffgif/internal/transport/http"
-	authhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/auth"
-	friendhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/friend"
-	mediahandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/media"
-	sharehandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/share"
-	"github.com/labib0x9/ffgif/internal/transport/http/handlers/static"
-	userhandler "github.com/labib0x9/ffgif/internal/transport/http/handlers/user"
-	"github.com/labib0x9/ffgif/internal/transport/http/middleware"
-	"github.com/labib0x9/ffgif/pkg/jwt"
-	"github.com/labib0x9/ffgif/pkg/password"
 )
 
 func main() {
+	run()
+	os.Exit(exitCode)
+}
+
+var exitCode int
+
+func run() {
 	cnf := config.GetConfig()
+	if err := cnf.ValidateAPI(); err != nil {
+		slog.Error("config", "err", err)
+		os.Exit(1)
+	}
 
 	dbConn := postgres.NewPostgresConn(cnf.PostgreSQL)
 	defer dbConn.Close()
@@ -43,7 +56,11 @@ func main() {
 
 	minioClient := minio.NewMinio(cnf.Minio)
 	minioPresignedClient := minio.NewPublicMinio(cnf.Minio)
-	rabbitMq := rabbitmq.NewRabbitMQ(cnf.RabbitMq)
+	rabbitMq, err := rabbitmq.NewRabbitMQ(cnf.RabbitMq)
+	if err != nil {
+		slog.Error("rabbitmq", "err", err)
+		os.Exit(1)
+	}
 	defer rabbitMq.Close()
 
 	cacheRepo := cache.NewCache(redisClient)
@@ -51,44 +68,51 @@ func main() {
 
 	storageRepo := minio.NewStorageRepository(minioClient, minioPresignedClient, cnf.Minio)
 
-	authRepo := postgres.NewAuthRepository(dbConn)
-	// adminRepo := repo.NewAdminRepository(dbConn)
-	userRepo := postgres.NewUserRepository(dbConn)
-	verifierRepo := postgres.NewVerifierRepo(dbConn)
-	reseterRepo := postgres.NewReseterRepo(dbConn)
-	quotaRepo := postgres.NewQuotaRepository(dbConn)
+	authRepo := account.NewAuthRepository(dbConn)
+	userRepo := account.NewUserRepository(dbConn)
+	verifierRepo := account.NewVerifierRepo(dbConn)
+	reseterRepo := account.NewReseterRepo(dbConn)
+	quotaRepo := account.NewQuotaRepository(dbConn)
 
-	lastUploadRepo := postgres.NewLastVideoRepository(dbConn)
-	gifRepo := postgres.NewGifRepository(dbConn) // ?? db + bucket
-	shareRepo := postgres.NewShareRepository(dbConn)
-	friendRepo := postgres.NewFriendRepository(dbConn)
-	jobRepo := postgres.NewJobRepository(dbConn)
+	lastUploadRepo := media.NewLastVideoRepository(dbConn)
+	gifRepo := media.NewGifRepository(dbConn)
+	shareRepo := share.NewShareRepository(dbConn)
+	friendRepo := friend.NewPostgresRepository(dbConn)
+	jobRepo := media.NewJobRepository(dbConn)
 
 	jwtProvider := jwt.NewJwt(cnf.JwtSecret)
 	hasher := password.NewHasher(cnf.HashPepper, cnf.BcryptCost)
-	middlewares := middleware.NewMiddlewares(cnf, cacheRepo, *jwtProvider)
+	middlewares := httpx.NewMiddlewares(cnf, cacheRepo, *jwtProvider).WithAuthLimits(
+		// Credential and mail-sending routes: 10 per minute per IP, 5 per
+		// 15 minutes per email address.
+		httpx.NewRateLimiterPer(limiterRepo, "auth_ip", 10, time.Minute).WithTrustProxy(cnf.TrustProxy),
+		httpx.NewRateLimiterPer(limiterRepo, "auth_email", 5, 15*time.Minute),
+	)
 	validate := validator.New()
-	ffmpeg := ffmpeg.NewFmeg(storageRepo)
+	ffmpeg := ffmpeg.NewFmegWithLimit(storageRepo, cnf.Minio.MaxUploadBytes)
 
 	tnx := postgres.NewTxManager(dbConn)
 
-	authService := authapp.NewService(authRepo, verifierRepo, userRepo, reseterRepo, quotaRepo, cacheRepo, rabbitMq, *jwtProvider, *hasher, tnx)
-	mediaService := mediaapp.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, tnx, rabbitMq, cacheRepo, ffmpeg, cnf)
-	shareService := shareapp.NewService(authRepo, gifRepo, shareRepo, storageRepo, rabbitMq)
-	friendService := friendapp.NewService(friendRepo)
-	userService := userapp.NewService(userRepo, quotaRepo, authRepo, tnx, *hasher)
+	authService := account.NewAuthService(authRepo, verifierRepo, userRepo, reseterRepo, quotaRepo, cacheRepo, rabbitMq, *jwtProvider, *hasher, tnx)
+	mediaService := media.NewService(quotaRepo, gifRepo, shareRepo, lastUploadRepo, jobRepo, storageRepo, tnx, rabbitMq, cacheRepo, ffmpeg, cnf)
+	shareService := share.NewService(authRepo, gifRepo, shareRepo, storageRepo, rabbitMq)
+	friendService := friend.NewService(friendRepo)
+	userService := account.NewUserService(userRepo, quotaRepo, authRepo, tnx, *hasher,
+		account.WithSessions(cacheRepo),
+		account.WithObjectCleanup(account.NewObjectLister(dbConn), storageRepo),
+	)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	authHandler := authhandler.NewHandler(authService, middlewares, validate)
-	mediaHandler := mediahandler.NewHandler(mediaService, middlewares, validate)
-	shareHandler := sharehandler.NewHandler(shareService, middlewares, validate)
-	friendHandler := friendhandler.NewHandler(friendService, middlewares, validate)
-	userHandler := userhandler.NewHandler(userService, middlewares, validate)
+	authHandler := account.NewAuthHandler(authService, middlewares, validate)
+	mediaHandler := media.NewHandler(mediaService, middlewares, validate)
+	shareHandler := share.NewHandler(shareService, middlewares, validate)
+	friendHandler := friend.NewHandler(friendService, middlewares, validate)
+	userHandler := account.NewUserHandler(userService, middlewares, validate)
 	staticHandler := static.NewHandler(storageRepo, dbConn, rabbitMq, cacheRepo)
 
-	server := rest.NewServer(
+	server := server.NewServer(
 		authHandler,
 		mediaHandler,
 		shareHandler,
@@ -97,14 +121,23 @@ func main() {
 		staticHandler,
 	)
 
-	go func() {
-		server.Start(limiterRepo, cnf)
-	}()
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.Start(limiterRepo, cnf) }()
 
-	<-ctx.Done()
+	select {
+	case err := <-serveErr:
+		if err != nil {
+			slog.Error("http server stopped", "err", err)
+			exitCode = 1
+			return
+		}
+	case <-ctx.Done():
+	}
 
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	server.Shutdown(shutdown)
+	if err := server.Shutdown(shutdown); err != nil {
+		slog.Error("http server shutdown", "err", err)
+		exitCode = 1
+	}
 }

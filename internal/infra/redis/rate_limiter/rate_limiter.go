@@ -58,7 +58,7 @@ func NewRateLimiter(client *redis.Client) cache.RateLimiter {
 	}
 }
 
-func (r *rateLimiter) RunScript(ctx context.Context, key string, capacity int, rate int, now int64) (interface{}, error) {
+func (r *rateLimiter) RunScript(ctx context.Context, key string, capacity int, rate float64, now int64) (any, error) {
 	return r.script.Run(
 		ctx,
 		r.client,

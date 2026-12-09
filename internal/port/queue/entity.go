@@ -16,11 +16,7 @@ type VideoMessage struct {
 	FPS     int     `json:"fps"`
 	Loop    bool    `json:"loop"`
 	Retries int     `json:"retries"`
-}
-
-type SaveVideoMessage struct {
-	Key      string `json:"key"`
-	UserID   string `json:"user_id"`
-	Filename string `json:"filename"`
-	Retries  int    `json:"retries"`
+	// LastAttempt is set by the worker when this delivery is the final one
+	// in its retry budget, so the service records a permanent failure.
+	LastAttempt bool `json:"-"`
 }

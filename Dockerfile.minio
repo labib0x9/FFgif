@@ -1,3 +1,8 @@
+# MinIO is built from source because the official image was archived. The
+# source is a personal fork, pinned to one commit.
+# TODO(owner): record how the fork differs from upstream
+# (github.com/minio/minio), or build upstream at a pinned tag instead.
+# The Go version here follows the fork's go.mod, not this repo's (1.26).
 FROM golang:1.25-alpine AS build
 RUN apk add --no-cache git
 ARG MINIO_REPO=https://github.com/labibalfaisal9834-ux/minio

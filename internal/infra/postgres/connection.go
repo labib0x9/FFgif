@@ -1,7 +1,8 @@
 package postgres
 
 import (
-	"fmt"
+	"net"
+	"net/url"
 	"time"
 
 	_ "github.com/golang-migrate/migrate/v4/source/file"
@@ -23,31 +24,32 @@ func NewPostgresConn(cfg *config.PostgreSQL) *sqlx.DB {
 }
 
 func newConnectionString(cfg *config.PostgreSQL) string {
-	return fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?sslmode=%s",
-		cfg.User,
-		cfg.Pass,
-		cfg.Addr,
-		cfg.Port,
-		cfg.DatabaseName,
-		cfg.SslMode,
-	)
+	return dsn(cfg.User, cfg.Pass, cfg, cfg.DatabaseName)
 }
 
 func newSuperConnectionString(cfg *config.PostgreSQL) string {
-	return fmt.Sprintf(
-		"postgres://%s@%s:%s/%s?sslmode=%s",
-		cfg.SuperUser,
-		cfg.Addr,
-		cfg.Port,
-		cfg.SuperDatabase,
-		cfg.SslMode,
-	)
+	return dsn(cfg.SuperUser, cfg.SuperPass, cfg, cfg.SuperDatabase)
+}
+
+// dsn builds a connection URL with the credentials escaped, so a password
+// containing '@', ':' or '/' does not break it.
+func dsn(user, pass string, cfg *config.PostgreSQL, database string) string {
+	u := url.URL{
+		Scheme:   "postgres",
+		Host:     net.JoinHostPort(cfg.Addr, cfg.Port),
+		Path:     "/" + database,
+		RawQuery: url.Values{"sslmode": {cfg.SslMode}}.Encode(),
+	}
+	if pass != "" {
+		u.User = url.UserPassword(user, pass)
+	} else {
+		u.User = url.User(user)
+	}
+	return u.String()
 }
 
 func NewPostgresSuperConn(cfg *config.PostgreSQL) *sqlx.DB {
-	dbSource := newSuperConnectionString(cfg)
-	conn, err := sqlx.Connect("postgres", dbSource)
+	conn, err := sqlx.Connect("postgres", newSuperConnectionString(cfg))
 	if err != nil {
 		panic(err)
 	}

@@ -3,52 +3,92 @@ package rabbitmq
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/labib0x9/ffgif/internal/port/queue"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-func (r *rabbitMQ) publish(ctx context.Context, queue string, payload any) error {
-
-	// create fresh channel per publish
-	// safer than shared channel
-
-	ch, err := r.conn.Channel()
-	if err != nil {
-		return fmt.Errorf("open channel: %w", err)
+// publisherChannel returns the shared confirm-mode channel, opening it on
+// first use or after it was closed (for example by a reconnect). Callers
+// hold pubMu.
+func (r *rabbitMQ) publisherChannel() (*amqp.Channel, error) {
+	if r.pubCh != nil && !r.pubCh.IsClosed() {
+		return r.pubCh, nil
 	}
-	defer ch.Close()
+	ch, err := r.channel()
+	if err != nil {
+		return nil, err
+	}
+	if err := ch.Confirm(false); err != nil {
+		_ = ch.Close()
+		return nil, fmt.Errorf("enable publisher confirms: %w", err)
+	}
+	r.pubCh = ch
+	return ch, nil
+}
 
+// publish sends a persistent message and waits for the broker to confirm it
+// was stored. It retries a few times on a closed channel or a nack.
+func (r *rabbitMQ) publish(ctx context.Context, queueName string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("marshal payload: %w", err)
+		return fmt.Errorf("%w: %w", queue.ErrMessageEncodingFailed, err)
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	err = ch.PublishWithContext(
-		ctx,
-		"", // default exchange
-		queue,
-		false,
-		false,
-		amqp.Publishing{
-			ContentType:  "application/json",
-			DeliveryMode: amqp.Persistent,
-			Timestamp:    time.Now(),
-			Body:         body,
-		},
-	)
+	var lastErr error
+	backoff := 100 * time.Millisecond
+	for attempt := range 3 {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return errors.Join(lastErr, ctx.Err())
+			case <-time.After(backoff):
+			}
+			backoff *= 2
+		}
+		if lastErr = r.publishOnce(ctx, queueName, body); lastErr == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %w", queue.ErrPublishMessageFailed, lastErr)
+}
 
+func (r *rabbitMQ) publishOnce(ctx context.Context, queueName string, body []byte) error {
+	r.pubMu.Lock()
+	defer r.pubMu.Unlock()
+
+	ch, err := r.publisherChannel()
 	if err != nil {
-		return fmt.Errorf("publish message: %w", err)
+		return err
 	}
 
-	slog.Info("publish() = message published", "queue", queue)
+	conf, err := ch.PublishWithDeferredConfirmWithContext(ctx, "", queueName, true, false, amqp.Publishing{
+		ContentType:  "application/json",
+		DeliveryMode: amqp.Persistent,
+		Timestamp:    time.Now(),
+		Body:         body,
+	})
+	if err != nil {
+		_ = ch.Close()
+		r.pubCh = nil
+		return fmt.Errorf("publish: %w", err)
+	}
+
+	acked, err := conf.WaitContext(ctx)
+	if err != nil {
+		_ = ch.Close()
+		r.pubCh = nil
+		return fmt.Errorf("wait for confirm: %w", err)
+	}
+	if !acked {
+		return errors.New("broker refused the message (nack)")
+	}
 	return nil
 }
 
@@ -58,12 +98,4 @@ func (r *rabbitMQ) PublishEmail(ctx context.Context, msg queue.EmailMessage) err
 
 func (r *rabbitMQ) PublishVideo(ctx context.Context, msg queue.VideoMessage) error {
 	return r.publish(ctx, ProcessQueue, msg)
-}
-
-func (r *rabbitMQ) PublishSaveVideo(ctx context.Context, msg queue.SaveVideoMessage) error {
-	return r.publish(ctx, SaveQueue, msg)
-}
-
-func (r *rabbitMQ) PublishRetrySaveVideo(ctx context.Context, msg queue.SaveVideoMessage) error {
-	return r.publish(ctx, SaveRetryQueue, msg)
 }

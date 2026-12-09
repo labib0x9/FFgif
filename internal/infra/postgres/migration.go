@@ -61,29 +61,27 @@ func SetupDatabase(cnf *config.PostgreSQL) error {
 		return err
 	}
 
-	targetSuperDSN := fmt.Sprintf(
-		"postgres://%s@%s:%s/%s?sslmode=%s",
-		cnf.SuperUser,
-		cnf.Addr,
-		cnf.Port,
-		cnf.DatabaseName,
-		cnf.SslMode,
-	)
-	if targetSuperDB, err := sql.Open("postgres", targetSuperDSN); err == nil {
-		defer targetSuperDB.Close()
-		_, _ = targetSuperDB.Exec(fmt.Sprintf(`
-			ALTER DATABASE %[2]s OWNER TO %[1]s;
-			ALTER SCHEMA public OWNER TO %[1]s;
-			GRANT ALL ON SCHEMA public TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO %[1]s;
-			CREATE EXTENSION IF NOT EXISTS pg_cron;
-			GRANT USAGE ON SCHEMA cron TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA cron TO %[1]s;
-			GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA cron TO %[1]s;
-		`, userIdent, dbIdent))
+	// Schema ownership has to be set from inside the target database, as
+	// the superuser. Each statement runs on its own so a failure is
+	// reported instead of silently rolling back the whole batch.
+	targetSuperDB, err := sql.Open("postgres", dsn(cnf.SuperUser, cnf.SuperPass, cnf, cnf.DatabaseName))
+	if err != nil {
+		return fmt.Errorf("open %s as superuser: %w", cnf.DatabaseName, err)
+	}
+	defer targetSuperDB.Close()
+
+	for _, stmt := range []string{
+		`ALTER DATABASE %[2]s OWNER TO %[1]s`,
+		`ALTER SCHEMA public OWNER TO %[1]s`,
+		`GRANT ALL ON SCHEMA public TO %[1]s`,
+		`GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO %[1]s`,
+		`GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO %[1]s`,
+		`GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO %[1]s`,
+	} {
+		q := fmt.Sprintf(stmt, userIdent, dbIdent)
+		if _, err := targetSuperDB.Exec(q); err != nil {
+			return fmt.Errorf("%s: %w", q, err)
+		}
 	}
 
 	slog.Info("Database setup complete, run migration to create tables")

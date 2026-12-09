@@ -38,3 +38,6 @@ func (r *redis) Get(ctx context.Context, key string) (string, error) {
 	}
 	return val, nil
 }
+
+// Healthy pings Redis.
+func (r *redis) Healthy(ctx context.Context) error { return r.client.Ping(ctx).Err() }
