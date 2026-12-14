@@ -116,6 +116,21 @@ func (mr *MockServiceMockRecorder) GetByKey(ctx, userId, key any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByKey", reflect.TypeOf((*MockService)(nil).GetByKey), ctx, userId, key)
 }
 
+// GetGifMedia mocks base method.
+func (m *MockService) GetGifMedia(ctx context.Context, userId, key string) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetGifMedia", ctx, userId, key)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetGifMedia indicates an expected call of GetGifMedia.
+func (mr *MockServiceMockRecorder) GetGifMedia(ctx, userId, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGifMedia", reflect.TypeOf((*MockService)(nil).GetGifMedia), ctx, userId, key)
+}
+
 // GetGifThumbnail mocks base method.
 func (m *MockService) GetGifThumbnail(ctx context.Context, userId, key string) (string, error) {
 	m.ctrl.T.Helper()

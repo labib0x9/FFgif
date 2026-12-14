@@ -72,6 +72,9 @@ type Config struct {
 	SMTP       *SMTP
 	Minio      *Minio
 	RabbitMq   *RabbitMq
+	// PublicURL is the frontend's origin (deployed separately from this
+	// API). Links in emails point here, e.g. https://ffgif.example.com.
+	PublicURL string
 	// TrustProxy makes the rate limiter key clients by X-Forwarded-For.
 	// Only enable it behind a reverse proxy that sets that header.
 	TrustProxy bool
@@ -137,6 +140,7 @@ func loadConfig() {
 	viper.SetDefault("PORT", 8080)
 	viper.SetDefault("SMTP_PORT", 587)
 	viper.SetDefault("TRUST_PROXY", false)
+	viper.SetDefault("APP_PUBLIC_URL", "http://localhost:3000")
 
 	required := func(key string) string {
 		val := viper.GetString(key)
@@ -169,6 +173,7 @@ func loadConfig() {
 		BcryptCost: viper.GetInt("BCRYPT_COST"),
 		HashPepper: viper.GetString("HASH_PEPPER"),
 		TrustProxy: viper.GetBool("TRUST_PROXY"),
+		PublicURL:  strings.TrimRight(viper.GetString("APP_PUBLIC_URL"), "/"),
 		PostgreSQL: &PostgreSQL{
 			User:          required("PG_USER"),
 			Pass:          required("PG_PASSWORD"),

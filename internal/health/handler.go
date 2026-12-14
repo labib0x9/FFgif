@@ -1,4 +1,4 @@
-package static
+package health
 
 import (
 	"github.com/jmoiron/sqlx"

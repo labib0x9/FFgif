@@ -260,7 +260,6 @@ sequenceDiagram
 │   ├── worker/                     # Async RabbitMQ background workers
 │   └── bootstrap/                  # DB migrations & infra bootstrap CLI
 ├── config/                         → Environment-based configuration loader
-├── dist/                           → Static frontend export
 ├── docs/                           → API specifications & documentation
 │   └── openapi.yaml                # OpenAPI 3.0 REST API definition
 ├── internal/                       → Private application code, one package per feature
@@ -272,7 +271,7 @@ sequenceDiagram
 │   │                               #   store_postgres.go, tests, mocks/
 │   ├── worker/                     → RabbitMQ consumers (conversion, preprocessing, email)
 │   ├── server/                     → HTTP server: middleware chain, routes, timeouts
-│   ├── static/                     → Frontend files, JSON 404s & /health
+│   ├── health/                     → /health and JSON 404s for unknown paths
 │   ├── httpx/                      → Middleware (auth, CORS, rate limit, logging) & JSON helpers
 │   ├── security/                   → jwt, password (pepper + bcrypt), token (random tokens & ids)
 │   ├── apperr/                     → Errors shared by several features
@@ -294,7 +293,7 @@ sequenceDiagram
 ├── .env.example                    # Environment variables template
 ├── docker-compose.yml              # Multi-service orchestrator (only 8080 and 9000 published)
 ├── docker-compose.dev.yml          # Dev override: publishes backing services on 127.0.0.1
-├── Dockerfile.api                  # api + frontend container
+├── Dockerfile.api                  # api container
 ├── Dockerfile.bootstrap            # cli container
 ├── Dockerfile.minio                # minio container
 ├── Dockerfile.worker               # worker container
@@ -393,7 +392,7 @@ services:
   rabbitmq:   → RabbitMQ
   minio       → MinIO
   bootstrap:  → CLI to setup postgres, redis and rabbitmq
-  api:        → API backend and frontend
+  api:        → API backend
   worker:     → async job workers
 ```
 
@@ -507,7 +506,6 @@ Base URL: `http://localhost:8080`
 | `/s/:token` | `GET` | Public | Views public shared GIF metadata via token |
 | `/s/:token/download` | `GET` | Public | Downloads public shared GIF via token |
 | `/health` | `GET` | Public | Liveness / readiness health check endpoint |
-| `/` | `GET` | Public | Serves web application and static assets |
 
 ---
 

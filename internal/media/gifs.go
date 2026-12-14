@@ -81,36 +81,80 @@ func (s *service) GetRecents(ctx context.Context, userId string) ([]GifResponse,
 	return gifs, nil
 }
 
-// // key is the gif key
-func (s *service) GetGifThumbnail(ctx context.Context, userId string, key string) (string, error) {
+// canView reports whether the user may look at a GIF: their own, one
+// shared with them that has not expired, or a public one. When it had to
+// load the GIF to decide, it returns it so callers need not load it again.
+func (s *service) canView(ctx context.Context, userId string, key string) (*GifResponse, error) {
 	ownerId, err := s.gifRepo.GetOwner(ctx, key)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", fmt.Errorf("gifRepo.GetOwner: %w: %w", ErrGifNotFound, err)
+			return nil, fmt.Errorf("gifRepo.GetOwner: %w: %w", ErrGifNotFound, err)
 		}
-		return "", fmt.Errorf("gifRepo.GetOwner: %w", err)
+		return nil, fmt.Errorf("gifRepo.GetOwner: %w", err)
 	}
-
-	if ownerId != userId {
-		return "", ErrGifOwnerMismatch
+	if ownerId == userId {
+		return nil, nil
+	}
+	if s.shareRepo != nil {
+		sharedBy, err := s.shareRepo.GetOwner(ctx, userId, key)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("shareRepo.GetOwner: %w", err)
+		}
+		if err == nil && sharedBy == ownerId {
+			return nil, nil
+		}
 	}
 	gif, err := s.gifRepo.GetByKey(ctx, key, false)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifNotFound, err)
+			return nil, fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifNotFound, err)
 		}
-		return "", fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifFetchFailed, err)
+		return nil, fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifFetchFailed, err)
 	}
+	if !gif.IsPublic {
+		return nil, ErrGifOwnerMismatch
+	}
+	return &gif, nil
+}
 
-	if gif.ThumbnailKey == "" {
+// GetGifThumbnail returns a short-lived URL for a GIF's thumbnail.
+func (s *service) GetGifThumbnail(ctx context.Context, userId string, key string) (string, error) {
+	loaded, err := s.canView(ctx, userId, key)
+	if err != nil {
+		return "", err
+	}
+	if loaded == nil {
+		gif, err := s.gifRepo.GetByKey(ctx, key, false)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifNotFound, err)
+			}
+			return "", fmt.Errorf("gifRepo.GetByKey: %w: %w", ErrGifFetchFailed, err)
+		}
+		loaded = &gif
+	}
+	if loaded.ThumbnailKey == "" {
 		return "", ErrThumbnailNotFound
 	}
 
-	url, err := s.storage.GetThumbnailURL(ctx, gif.ThumbnailKey)
+	url, err := s.storage.GetThumbnailURL(ctx, loaded.ThumbnailKey)
 	if err != nil {
 		return "", fmt.Errorf("storage.GetThumbnailURL: %w", err)
 	}
 
+	return url.String(), nil
+}
+
+// GetGifMedia returns a short-lived inline URL for showing a GIF. Unlike
+// Download it does not count as a download.
+func (s *service) GetGifMedia(ctx context.Context, userId string, key string) (string, error) {
+	if _, err := s.canView(ctx, userId, key); err != nil {
+		return "", err
+	}
+	url, err := s.storage.GetStreamURL(ctx, key, 10*time.Minute)
+	if err != nil {
+		return "", fmt.Errorf("storage.GetStreamURL: %w", err)
+	}
 	return url.String(), nil
 }
 
@@ -179,22 +223,12 @@ func (s *service) Delete(ctx context.Context, userId string, key string) error {
 	return nil
 }
 
+// Download hands out a short-lived attachment URL and counts the download.
+// Allowed for the owner, a recipient of a live share, or anyone when the
+// GIF is public.
 func (s *service) Download(ctx context.Context, userId, key string) (string, error) {
-	ownerId, err := s.gifRepo.GetOwner(ctx, key)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", fmt.Errorf("gifRepo.GetOwner: %w: %w", ErrGifNotFound, err)
-		}
-		return "", fmt.Errorf("gifRepo.GetOwner: %w", err)
-	}
-
-	sharedOwnerId, err := s.shareRepo.GetOwner(ctx, userId, key)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("shareRepo.GetOwner: %w", err)
-	}
-
-	if ownerId != userId && sharedOwnerId != ownerId {
-		return "", ErrGifOwnerMismatch
+	if _, err := s.canView(ctx, userId, key); err != nil {
+		return "", err
 	}
 
 	sctx, cancel := context.WithTimeout(ctx, 30*time.Second)

@@ -1,9 +1,19 @@
 package mailer
 
-import "fmt"
+import (
+	"fmt"
+	"html"
+	"net/url"
+)
 
-func verifyAccountBody(token string) string {
-	url := fmt.Sprintf("http://127.0.0.1:8080/auth/verify?token=%s", token)
+// Links in emails open frontend pages, never API routes: the API answers
+// GET /auth/verify, /auth/reset and /s/{token} with JSON.
+
+func link(base, path, token string) string {
+	return html.EscapeString(base + path + "?token=" + url.QueryEscape(token))
+}
+
+func verifyAccountBody(base, token string) string {
 	return fmt.Sprintf(`
 			<h1>Welcome To FFgif</h1>
             <p>Click the link below to verify your account.</p>
@@ -11,11 +21,10 @@ func verifyAccountBody(token string) string {
             <a href="%s">Verify my account</a>
 			</button>
             <p>This link expires in 30 minutes.</p>
-        `, url)
+        `, link(base, "/verify", token))
 }
 
-func sendPasswordResetBody(token string) string {
-	url := fmt.Sprintf("http://127.0.0.1:8080/auth/reset?token=%s", token)
+func sendPasswordResetBody(base, token string) string {
 	return fmt.Sprintf(`
 			<h1>FFgif Password Reset</h1>
             <p>Click the link below to reset your password.</p>
@@ -23,16 +32,15 @@ func sendPasswordResetBody(token string) string {
             <a href="%s">reset password</a>
 			</button>
             <p>This link expires in 15 minutes.</p>
-        `, url)
+        `, link(base, "/reset-password", token))
 }
 
-func sendShareBody(token string) string {
-	url := fmt.Sprintf("http://127.0.0.1:8080/s/%s", token)
+func sendShareBody(base, token string) string {
 	return fmt.Sprintf(`
 			<h1>FFgif Gif Share</h1>
             <p>Click the link below to download the shared GIF.</p>
 			<button>
             <a href="%s">GIF</a>
 			</button>
-        `, url)
+        `, link(base, "/s", token))
 }

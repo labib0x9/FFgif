@@ -11,9 +11,9 @@ import (
 	"github.com/labib0x9/ffgif/internal/security/jwt"
 	"github.com/labib0x9/ffgif/internal/security/password"
 
+	"github.com/labib0x9/ffgif/internal/health"
 	"github.com/labib0x9/ffgif/internal/httpx"
 	"github.com/labib0x9/ffgif/internal/server"
-	"github.com/labib0x9/ffgif/internal/static"
 
 	"github.com/labib0x9/ffgif/internal/share"
 
@@ -110,7 +110,7 @@ func run() {
 	shareHandler := share.NewHandler(shareService, middlewares, validate)
 	friendHandler := friend.NewHandler(friendService, middlewares, validate)
 	userHandler := account.NewUserHandler(userService, middlewares, validate)
-	staticHandler := static.NewHandler(storageRepo, dbConn, rabbitMq, cacheRepo)
+	healthHandler := health.NewHandler(storageRepo, dbConn, rabbitMq, cacheRepo)
 
 	server := server.NewServer(
 		authHandler,
@@ -118,7 +118,7 @@ func run() {
 		shareHandler,
 		friendHandler,
 		userHandler,
-		staticHandler,
+		healthHandler,
 	)
 
 	serveErr := make(chan error, 1)

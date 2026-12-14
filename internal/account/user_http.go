@@ -286,7 +286,7 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ifMatch := r.Header.Get("If-Match")
+	ifMatch := httpx.IfMatch(r.Header.Get("If-Match"))
 	if ifMatch == "" {
 		httpx.SendError(w, httpx.PRECONDITION_FAILED, "If-Match header is empty", http.StatusPreconditionFailed)
 		slog.Warn("user handler - Update() = update condition required", "request_id", reqId, "error", "empty If-Match header")

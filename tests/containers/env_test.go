@@ -30,8 +30,8 @@ import (
 	"github.com/labib0x9/ffgif/internal/security/jwt"
 	"github.com/labib0x9/ffgif/internal/security/password"
 
+	"github.com/labib0x9/ffgif/internal/health"
 	"github.com/labib0x9/ffgif/internal/httpx"
-	"github.com/labib0x9/ffgif/internal/static"
 
 	"github.com/labib0x9/ffgif/internal/share"
 
@@ -264,7 +264,7 @@ func buildAPI(cnf *config.Config, db *sqlx.DB, minioClient *miniogo.Client, rabb
 	share.NewHandler(shareSvc, mws, validate).RegisterRoutes(mux, manager)
 	friend.NewHandler(friendSvc, mws, validate).RegisterRoutes(mux, manager)
 	account.NewUserHandler(userSvc, mws, validate).RegisterRoutes(mux, manager)
-	static.NewHandler(storageRepo, db, rabbit, cacheRepo).RegisterRoutes(mux, manager)
+	health.NewHandler(storageRepo, db, rabbit, cacheRepo).RegisterRoutes(mux, manager)
 	return manager.WrapMux(mux)
 }
 

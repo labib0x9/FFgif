@@ -726,6 +726,7 @@ func TestDownload(t *testing.T) {
 		shareOwner  string
 		shareErr    error
 		caller      string
+		public      bool
 		wantAllowed bool
 	}{
 		{name: "owner downloads their own gif", gifOwner: "user-1", shareErr: sql.ErrNoRows, caller: "user-1", wantAllowed: true},
@@ -733,6 +734,7 @@ func TestDownload(t *testing.T) {
 		{name: "stranger with no share", gifOwner: "user-1", shareErr: sql.ErrNoRows, caller: "user-3"},
 		{name: "expired share is filtered out by the repo", gifOwner: "user-1", shareErr: sql.ErrNoRows, caller: "user-2"},
 		{name: "share issued by someone who is not the owner", gifOwner: "user-1", shareOwner: "impostor", caller: "user-2"},
+		{name: "anyone may download a public gif", gifOwner: "user-1", shareErr: sql.ErrNoRows, caller: "user-3", public: true, wantAllowed: true},
 	}
 
 	for _, tc := range tests {
@@ -741,10 +743,19 @@ func TestDownload(t *testing.T) {
 
 			d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Eq("gif-1")).
 				Return(tc.gifOwner, nil).Times(1)
-			d.shareRepo.EXPECT().
-				GetOwner(gomock.Any(), gomock.Eq(tc.caller), gomock.Eq("gif-1")).
-				Return(tc.shareOwner, tc.shareErr).
-				Times(1)
+			isOwner := tc.caller == tc.gifOwner
+			isShared := tc.shareErr == nil && tc.shareOwner == tc.gifOwner
+			if !isOwner {
+				d.shareRepo.EXPECT().
+					GetOwner(gomock.Any(), gomock.Eq(tc.caller), gomock.Eq("gif-1")).
+					Return(tc.shareOwner, tc.shareErr).
+					Times(1)
+			}
+			if !isOwner && !isShared {
+				// Only a stranger needs the GIF loaded, to check is_public.
+				d.gifRepo.EXPECT().GetByKey(gomock.Any(), gomock.Eq("gif-1"), gomock.Eq(false)).
+					Return(media.GifResponse{Key: "gif-1", IsPublic: tc.public}, nil).Times(1)
+			}
 
 			if tc.wantAllowed {
 				d.gifRepo.EXPECT().
@@ -832,13 +843,81 @@ func TestGetGifThumbnail(t *testing.T) {
 		}
 	})
 
-	t.Run("non-owner is refused", func(t *testing.T) {
+	t.Run("stranger is refused a private gif", func(t *testing.T) {
 		d := newMediaDeps(t)
 		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any()).Return("victim", nil).Times(1)
-		// GetByKey and storage must not be reached
+		d.gifRepo.EXPECT().GetByKey(gomock.Any(), gomock.Any(), gomock.Eq(false)).
+			Return(media.GifResponse{Key: "gif-1", ThumbnailKey: "t.jpg", IsPublic: false}, nil).Times(1)
+		d.shareRepo.EXPECT().GetOwner(gomock.Any(), gomock.Eq("attacker"), gomock.Eq("gif-1")).
+			Return("", sql.ErrNoRows).Times(1)
+		// storage must not be reached
 		_, err := d.svc.GetGifThumbnail(context.Background(), "attacker", "gif-1")
 		if !errors.Is(err, media.ErrGifOwnerMismatch) {
 			t.Errorf("err = %v, want ErrGifOwnerMismatch", err)
+		}
+	})
+
+	t.Run("anyone may see a public gif", func(t *testing.T) {
+		d := newMediaDeps(t)
+		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any()).Return("owner", nil).Times(1)
+		d.shareRepo.EXPECT().GetOwner(gomock.Any(), gomock.Eq("viewer"), gomock.Eq("gif-1")).
+			Return("", sql.ErrNoRows).Times(1)
+		d.gifRepo.EXPECT().GetByKey(gomock.Any(), gomock.Any(), gomock.Eq(false)).
+			Return(media.GifResponse{Key: "gif-1", ThumbnailKey: "t.jpg", IsPublic: true}, nil).Times(1)
+		d.storage.EXPECT().GetThumbnailURL(gomock.Any(), gomock.Eq("t.jpg")).
+			Return(mustURL(t, "https://storage/t.jpg"), nil).Times(1)
+		if _, err := d.svc.GetGifThumbnail(context.Background(), "viewer", "gif-1"); err != nil {
+			t.Fatalf("GetGifThumbnail: %v", err)
+		}
+	})
+
+	t.Run("recipient of a live share may see it", func(t *testing.T) {
+		d := newMediaDeps(t)
+		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any()).Return("owner", nil).Times(1)
+		d.gifRepo.EXPECT().GetByKey(gomock.Any(), gomock.Any(), gomock.Eq(false)).
+			Return(media.GifResponse{Key: "gif-1", ThumbnailKey: "t.jpg"}, nil).Times(1)
+		d.shareRepo.EXPECT().GetOwner(gomock.Any(), gomock.Eq("friend"), gomock.Eq("gif-1")).
+			Return("owner", nil).Times(1)
+		d.storage.EXPECT().GetThumbnailURL(gomock.Any(), gomock.Eq("t.jpg")).
+			Return(mustURL(t, "https://storage/t.jpg"), nil).Times(1)
+		if _, err := d.svc.GetGifThumbnail(context.Background(), "friend", "gif-1"); err != nil {
+			t.Fatalf("GetGifThumbnail: %v", err)
+		}
+	})
+}
+
+func TestGetGifMedia(t *testing.T) {
+	t.Run("owner gets an inline URL and no download is counted", func(t *testing.T) {
+		d := newMediaDeps(t)
+		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Eq("gif-1")).Return("user-1", nil).Times(1)
+		d.storage.EXPECT().GetStreamURL(gomock.Any(), gomock.Eq("gif-1"), gomock.Any()).
+			Return(mustURL(t, "https://storage/gif-1"), nil).Times(1)
+		// IncrementDownload must not be called
+		got, err := d.svc.GetGifMedia(context.Background(), "user-1", "gif-1")
+		if err != nil || got == "" {
+			t.Fatalf("GetGifMedia = %q, %v", got, err)
+		}
+	})
+
+	t.Run("stranger is refused a private gif", func(t *testing.T) {
+		d := newMediaDeps(t)
+		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any()).Return("victim", nil).Times(1)
+		d.gifRepo.EXPECT().GetByKey(gomock.Any(), gomock.Any(), gomock.Eq(false)).
+			Return(media.GifResponse{Key: "gif-1"}, nil).Times(1)
+		d.shareRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return("", sql.ErrNoRows).Times(1)
+		_, err := d.svc.GetGifMedia(context.Background(), "attacker", "gif-1")
+		if !errors.Is(err, media.ErrGifOwnerMismatch) {
+			t.Errorf("err = %v, want ErrGifOwnerMismatch", err)
+		}
+	})
+
+	t.Run("missing gif", func(t *testing.T) {
+		d := newMediaDeps(t)
+		d.gifRepo.EXPECT().GetOwner(gomock.Any(), gomock.Any()).Return("", sql.ErrNoRows).Times(1)
+		_, err := d.svc.GetGifMedia(context.Background(), "user-1", "nope")
+		if !errors.Is(err, media.ErrGifNotFound) {
+			t.Errorf("err = %v, want ErrGifNotFound", err)
 		}
 	})
 }

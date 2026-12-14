@@ -6,14 +6,16 @@ import (
 )
 
 type SmtpMailer struct {
-	d    *gomail.Dialer
-	from string
+	d       *gomail.Dialer
+	from    string
+	baseURL string
 }
 
 func NewSmtpMailer(cnf *config.Config) *SmtpMailer {
 	return &SmtpMailer{
-		d:    gomail.NewDialer(cnf.SMTP.Host, cnf.SMTP.Port, cnf.SMTP.User, cnf.SMTP.Pass),
-		from: cnf.SMTP.User,
+		d:       gomail.NewDialer(cnf.SMTP.Host, cnf.SMTP.Port, cnf.SMTP.User, cnf.SMTP.Pass),
+		from:    cnf.SMTP.User,
+		baseURL: cnf.PublicURL,
 	}
 }
 
@@ -22,7 +24,7 @@ func (m *SmtpMailer) SendVerificationToken(email string, token string) error {
 	msg.SetHeader("From", m.from)
 	msg.SetHeader("To", email)
 	msg.SetHeader("Subject", "Verify your account")
-	msg.SetBody("text/html", verifyAccountBody(token))
+	msg.SetBody("text/html", verifyAccountBody(m.baseURL, token))
 
 	return m.d.DialAndSend(msg)
 }
@@ -32,7 +34,7 @@ func (m *SmtpMailer) SendResetPassword(email string, token string) error {
 	msg.SetHeader("From", m.from)
 	msg.SetHeader("To", email)
 	msg.SetHeader("Subject", "Reset Password")
-	msg.SetBody("text/html", sendPasswordResetBody(token))
+	msg.SetBody("text/html", sendPasswordResetBody(m.baseURL, token))
 
 	return m.d.DialAndSend(msg)
 }
@@ -52,7 +54,7 @@ func (m *SmtpMailer) SendShareNotification(email string, token string) error {
 	msg.SetHeader("From", m.from)
 	msg.SetHeader("To", email)
 	msg.SetHeader("Subject", "Share gif")
-	msg.SetBody("text/html", sendShareBody(token))
+	msg.SetBody("text/html", sendShareBody(m.baseURL, token))
 
 	return m.d.DialAndSend(msg)
 }

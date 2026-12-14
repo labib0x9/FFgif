@@ -34,6 +34,7 @@ type Service interface {
 	Convert(ctx context.Context, userId string, key string, start float32, end float32, fps int, width int, loop bool) (*ConvertResult, error)
 
 	GetGifThumbnail(ctx context.Context, userId string, key string) (string, error)
+	GetGifMedia(ctx context.Context, userId string, key string) (string, error)
 }
 
 // ShareOwners tells who shared a GIF with a user. Declared here, where it is

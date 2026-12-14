@@ -16,8 +16,8 @@ import (
 	"github.com/labib0x9/ffgif/internal/security/jwt"
 	"github.com/labib0x9/ffgif/internal/security/password"
 
+	"github.com/labib0x9/ffgif/internal/health"
 	"github.com/labib0x9/ffgif/internal/httpx"
-	"github.com/labib0x9/ffgif/internal/static"
 
 	"github.com/labib0x9/ffgif/internal/share"
 
@@ -177,7 +177,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	mediaH := media.NewHandler(mediaService, middlewares, val)
 	shareH := share.NewHandler(shareService, middlewares, val)
 	userH := account.NewUserHandler(userService, middlewares, val)
-	staticH := static.NewHandler(nil, nil, nil, nil)
+	staticH := health.NewHandler(nil, nil, nil, nil)
 
 	manager := httpx.NewManager()
 	rateLimiter := httpx.NewRateLimiter(limiterRepo, 100, 200)

@@ -1232,6 +1232,7 @@ paths:
   /gifs/me/{key}/thumbnail:
     get:
       summary: Get presigned thumbnail URL for a GIF
+      description: Allowed for the owner, a recipient of a live share, or anyone when the GIF is public.
       tags:
         - Media
       security:
@@ -1262,6 +1263,43 @@ paths:
           description: Forbidden.
         '404':
           description: Thumbnail or GIF not found.
+
+  /gifs/me/{key}/media:
+    get:
+      summary: Get a short-lived inline URL for showing a GIF
+      description: |
+        For previews. Same access as the thumbnail (owner, live share recipient,
+        or public). Unlike /download it does not count as a download.
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Presigned URL, valid for 10 minutes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Forbidden.
+        '404':
+          description: GIF not found.
 
   /gifs/me/recents/{key}/save:
     post:
@@ -1761,6 +1799,10 @@ components:
     FriendResponse:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Friendship id; pass it to accept, reject and remove.
         user_id:
           type: string
           format: uuid

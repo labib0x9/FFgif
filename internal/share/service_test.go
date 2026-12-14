@@ -498,12 +498,35 @@ func TestGet_PassesTheCallersOwnIdToTheRepository(t *testing.T) {
 		Return(want, nil).
 		Times(1)
 
+	d.storage.EXPECT().GetStreamURL(gomock.Any(), gomock.Eq("k1"), gomock.Any()).
+		Return(&url.URL{Scheme: "https", Host: "storage", Path: "/k1"}, nil).Times(1)
+
 	got, err := d.svc.Get(context.Background(), "user-1")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if len(got) != 1 || got[0].GifKey != "k1" {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// Storage keys never reach the client: url and thumbnail_url become
+// short-lived links.
+func TestGet_ReplacesStorageKeysWithURLs(t *testing.T) {
+	d := newShareDeps(t)
+	d.shareRepo.EXPECT().Get(gomock.Any(), gomock.Any()).
+		Return([]share.GifResponse{{GifKey: "k1", Url: "k1", ThumbnailUrl: "thumb.jpg"}}, nil)
+	d.storage.EXPECT().GetStreamURL(gomock.Any(), gomock.Eq("k1"), gomock.Any()).
+		Return(&url.URL{Scheme: "https", Host: "storage", Path: "/k1"}, nil)
+	d.storage.EXPECT().GetThumbnailURL(gomock.Any(), gomock.Eq("thumb.jpg")).
+		Return(&url.URL{Scheme: "https", Host: "storage", Path: "/thumb.jpg"}, nil)
+
+	got, err := d.svc.Get(context.Background(), "user-1")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got[0].Url != "https://storage/k1" || got[0].ThumbnailUrl != "https://storage/thumb.jpg" {
+		t.Errorf("got url=%q thumbnail_url=%q", got[0].Url, got[0].ThumbnailUrl)
 	}
 }
 

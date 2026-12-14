@@ -54,6 +54,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	route("GET /gifs/me/{key}", h.GetByKey)
 	route("GET /gifs/me/{key}/download", h.Download)
 	route("GET /gifs/me/{key}/thumbnail", h.GetGifThumbnail)
+	route("GET /gifs/me/{key}/media", h.GetGifMedia)
 	route("PATCH /gifs/me/{key}", h.Update, body)
 	route("DELETE /gifs/me/{key}", h.Delete)
 	route("POST /gifs/me/recents/{key}/save", h.Save)
@@ -374,6 +375,25 @@ func (h *Handler) GetGifThumbnail(w http.ResponseWriter, r *http.Request) {
 	httpx.SendJson(w, map[string]any{"thumbnail": url}, http.StatusOK)
 }
 
+// GetGifMedia returns a short-lived URL the browser can show the GIF from.
+func (h *Handler) GetGifMedia(w http.ResponseWriter, r *http.Request) {
+	userId, ok := requireUser(w, r, "GetGifMedia")
+	if !ok {
+		return
+	}
+	key, ok := keyParam(w, r, "GetGifMedia")
+	if !ok {
+		return
+	}
+	url, err := h.srv.GetGifMedia(r.Context(), userId, key)
+	if err != nil {
+		fail(w, r, "GetGifMedia", err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	httpx.SendJson(w, map[string]string{"url": url}, http.StatusOK)
+}
+
 func (h *Handler) GetRecents(w http.ResponseWriter, r *http.Request) {
 	id, ok := requireUser(w, r, "GetRecents")
 	if !ok {
@@ -481,7 +501,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ifMatch := r.Header.Get("If-Match")
+	ifMatch := httpx.IfMatch(r.Header.Get("If-Match"))
 	if ifMatch == "" {
 		httpx.SendError(w, httpx.PRECONDITION_FAILED, "If-Match header is required", http.StatusPreconditionFailed)
 		return

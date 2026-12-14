@@ -91,7 +91,7 @@ func (r *friendRepo) ListFriends(ctx context.Context, userID string) ([]FriendRe
 	db := postgres.Conn(ctx, r.db)
 	query := `
 		select
-			u.id as user_id, u.username, u.fullname, f.status, f.created_at
+			f.id, u.id as user_id, u.username, u.fullname, f.status, f.created_at
 		from friendships f
 		join users u on u.id = case
 			when f.requester_id = $1 then f.addressee_id
@@ -111,7 +111,7 @@ func (r *friendRepo) ListPendingIncoming(ctx context.Context, userID string) ([]
 	db := postgres.Conn(ctx, r.db)
 	query := `
 		select
-			u.id as user_id, u.username, u.fullname, f.status, f.created_at
+			f.id, u.id as user_id, u.username, u.fullname, f.status, f.created_at
 		from friendships f
 		join users u on u.id = f.requester_id
 		where f.addressee_id = $1 and f.status = 'pending'

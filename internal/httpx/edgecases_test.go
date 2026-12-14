@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/labib0x9/ffgif/config"
 	"github.com/labib0x9/ffgif/internal/security/jwt"
 
 	"github.com/labib0x9/ffgif/internal/httpx"
@@ -205,5 +206,36 @@ func TestEdge_Cors_PreflightFromUnknownOriginGetsNoAllowOrigin(t *testing.T) {
 	h.ServeHTTP(rec, r)
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Errorf("Access-Control-Allow-Origin = %q for an unknown origin", got)
+	}
+}
+
+// The frontend runs on its own origin: its preflight must allow the headers
+// it sends, and responses must expose the headers it reads.
+func TestEdge_Cors_SeparateFrontendOrigin(t *testing.T) {
+	httpx.InitAllowedOrigins(&config.Config{Minio: &config.Minio{Allowed: []string{"http://localhost:3000"}}})
+	t.Cleanup(func() { httpx.InitAllowedOrigins(&config.Config{Minio: &config.Minio{}}) })
+
+	h := httpx.Cors(httpx.Preflight(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
+	r := httptest.NewRequest(http.MethodOptions, "/gifs/me/k", nil)
+	r.Header.Set("Origin", "http://localhost:3000")
+	r.Header.Set("Access-Control-Request-Method", "PATCH")
+	r.Header.Set("Access-Control-Request-Headers", "authorization,content-type,if-match,x-request-id")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:3000" {
+		t.Errorf("Access-Control-Allow-Origin = %q", got)
+	}
+	allow := strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers"))
+	for _, h := range []string{"authorization", "content-type", "if-match", "x-request-id"} {
+		if !strings.Contains(allow, h) {
+			t.Errorf("Access-Control-Allow-Headers %q lacks %s", allow, h)
+		}
+	}
+	expose := rec.Header().Get("Access-Control-Expose-Headers")
+	for _, h := range []string{"ETag", "Location", "Retry-After"} {
+		if !strings.Contains(expose, h) {
+			t.Errorf("Access-Control-Expose-Headers %q lacks %s", expose, h)
+		}
 	}
 }

@@ -1,4 +1,4 @@
-package static
+package health
 
 import (
 	"context"
@@ -11,13 +11,13 @@ import (
 	"github.com/labib0x9/ffgif/internal/httpx"
 )
 
-// Unknown API paths get a JSON 404, never the frontend's index.html
-// (ZAP: "Unexpected Content-Type").
+// Any unknown path gets a JSON 404 (ZAP: "Unexpected Content-Type"). The
+// frontend is deployed separately, so pages such as /studio are 404 here.
 func TestUnknownAPIPathIsJSON404(t *testing.T) {
 	mux := http.NewServeMux()
 	(&Handler{}).RegisterRoutes(mux, httpx.NewManager())
 
-	for _, p := range []string{"/gifs/me/x/nope", "/auth/nope", "/jobs", "/users/me/nope", "/missing.js"} {
+	for _, p := range []string{"/gifs/me/x/nope", "/auth/nope", "/jobs", "/users/me/nope", "/missing.js", "/", "/studio", "/user/abc", "/index.html"} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, p, nil))
 		if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {

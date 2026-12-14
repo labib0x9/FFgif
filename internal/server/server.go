@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/labib0x9/ffgif/internal/health"
 	"github.com/labib0x9/ffgif/internal/httpx"
-	"github.com/labib0x9/ffgif/internal/static"
 
 	"github.com/labib0x9/ffgif/internal/share"
 
@@ -31,7 +31,7 @@ type Server struct {
 	ShareHandler  *share.Handler
 	FriendHandler *friend.Handler
 	UserHandler   *account.UserHandler
-	staticHandler *static.Handler
+	healthHandler *health.Handler
 }
 
 func NewServer(
@@ -40,7 +40,7 @@ func NewServer(
 	ShareHandler *share.Handler,
 	FriendHandler *friend.Handler,
 	UserHandler *account.UserHandler,
-	staticHandler *static.Handler,
+	healthHandler *health.Handler,
 ) *Server {
 	return &Server{
 		AuthHandler:   AuthHandler,
@@ -48,7 +48,7 @@ func NewServer(
 		ShareHandler:  ShareHandler,
 		FriendHandler: FriendHandler,
 		UserHandler:   UserHandler,
-		staticHandler: staticHandler,
+		healthHandler: healthHandler,
 	}
 }
 
@@ -74,7 +74,7 @@ func (s *Server) Handler(rate cache.RateLimiter, cnf *config.Config) http.Handle
 	s.ShareHandler.RegisterRoutes(mux, manager)
 	s.FriendHandler.RegisterRoutes(mux, manager)
 	s.UserHandler.RegisterRoutes(mux, manager)
-	s.staticHandler.RegisterRoutes(mux, manager)
+	s.healthHandler.RegisterRoutes(mux, manager)
 
 	return manager.WrapMux(mux)
 }

@@ -29,6 +29,8 @@ type Friendship struct {
 }
 
 type FriendResponse struct {
+	// ID is the friendship id: pass it to accept, reject and remove.
+	ID        string    `json:"id" db:"id"`
 	UserID    string    `json:"user_id" db:"user_id"`
 	Username  string    `json:"username" db:"username"`
 	Fullname  string    `json:"fullname" db:"fullname"`

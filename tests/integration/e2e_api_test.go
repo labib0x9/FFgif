@@ -14,9 +14,9 @@ import (
 	"github.com/labib0x9/ffgif/internal/security/jwt"
 	"github.com/labib0x9/ffgif/internal/security/password"
 
+	"github.com/labib0x9/ffgif/internal/health"
 	"github.com/labib0x9/ffgif/internal/httpx"
 	"github.com/labib0x9/ffgif/internal/server"
-	"github.com/labib0x9/ffgif/internal/static"
 
 	"github.com/labib0x9/ffgif/internal/share"
 
@@ -615,7 +615,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	mediaH := media.NewHandler(mediaService, middlewares, val)
 	shareH := share.NewHandler(shareService, middlewares, val)
 	friendH := friend.NewHandler(friendService, middlewares, val)
-	staticH := static.NewHandler(nil, nil, nil, nil)
+	staticH := health.NewHandler(nil, nil, nil, nil)
 
 	_ = server.NewServer(authH, mediaH, shareH, friendH, userH, staticH)
 

@@ -178,8 +178,29 @@ func (s *service) DownloadByToken(ctx context.Context, token string) (string, er
 	return u.String(), nil
 }
 
+// Get lists the user's shares. The stored GIF and thumbnail keys are
+// swapped for short-lived URLs, so storage keys never reach the client.
 func (s *service) Get(ctx context.Context, user string) ([]GifResponse, error) {
-	return s.shareRepo.Get(ctx, user)
+	shares, err := s.shareRepo.Get(ctx, user)
+	if err != nil || s.storage == nil {
+		return shares, err
+	}
+	for i := range shares {
+		if u, err := s.storage.GetStreamURL(ctx, shares[i].GifKey, 10*time.Minute); err == nil {
+			shares[i].Url = u.String()
+		} else {
+			shares[i].Url = ""
+		}
+		if shares[i].ThumbnailUrl == "" {
+			continue
+		}
+		if u, err := s.storage.GetThumbnailURL(ctx, shares[i].ThumbnailUrl); err == nil {
+			shares[i].ThumbnailUrl = u.String()
+		} else {
+			shares[i].ThumbnailUrl = ""
+		}
+	}
+	return shares, nil
 }
 
 func (s *service) GetByToken(ctx context.Context, token string) (GifTokenResponse, error) {

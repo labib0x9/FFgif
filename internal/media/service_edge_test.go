@@ -665,6 +665,7 @@ func TestEdge_Download_ExpiredShareGivesNoAccess(t *testing.T) {
 	e.gifRepo.EXPECT().GetOwner(gomock.Any(), "g.gif").Return(alice, nil).AnyTimes()
 	// The repo filters expired shares, so an expired share looks like no share.
 	e.shareRepo.EXPECT().GetOwner(gomock.Any(), bob, "g.gif").Return("", sql.ErrNoRows).AnyTimes()
+	e.gifRepo.EXPECT().GetByKey(gomock.Any(), "g.gif", false).Return(media.GifResponse{Key: "g.gif"}, nil).AnyTimes()
 
 	if _, err := e.svc.Download(context.Background(), bob, "g.gif"); !errors.Is(err, media.ErrGifOwnerMismatch) {
 		t.Errorf("err = %v, want ErrGifOwnerMismatch", err)
