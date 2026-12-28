@@ -14,3 +14,6 @@ pkg/.DS_Store
 .devtools/
 reports/
 dist/*
+# Newman reports
+postman/results/
+.github
