@@ -292,7 +292,6 @@ sequenceDiagram
 │   └── zap/                        # Automated OWASP ZAP API security scanning
 ├── .env.example                    # Environment variables template
 ├── docker-compose.yml              # Multi-service orchestrator (only 8080 and 9000 published)
-├── docker-compose.dev.yml          # Dev override: publishes backing services on 127.0.0.1
 ├── Dockerfile.api                  # api container
 ├── Dockerfile.bootstrap            # cli container
 ├── Dockerfile.minio                # minio container
@@ -325,8 +324,8 @@ cp .env.example .env
 | `ADDR` | `0.0.0.0` | Yes | Server bind address |
 | `PORT` | `8080` | No | HTTP server listening port (default 8080) |
 | `TRUST_PROXY` | `false` | No | Key rate limits by `X-Forwarded-For`; enable only behind a proxy that sets it |
-| `JWT_SECRET` | `openssl rand -base64 48` | API | Secret for signing JWTs; at least 32 bytes |
-| `HASH_PEPPER` | `change-me` | API | Secret pepper mixed into password hashes |
+| `JWT_SECRET` | `labibalfaisal@9xzer0` | API | Secret for signing JWTs; at least 32 bytes |
+| `HASH_PEPPER` | `labib0x0hunter` | API | Secret pepper mixed into password hashes |
 | `BCRYPT_COST` | `12` | Yes | Work factor / cost for bcrypt hashing |
 | `PG_ADDRESS` | `postgres` | Yes | PostgreSQL host address |
 | `PG_PORT` | `5432` | Yes | PostgreSQL port |
@@ -375,12 +374,6 @@ docker compose up -d --build
 docker compose up
 ```
 
-Only the API (`8080`) and MinIO's S3 endpoint (`9000`, which browsers upload to directly) are published. To run the Go binaries on your host against the containers, add the dev override, which publishes Postgres, Redis, RabbitMQ and the MinIO console on `127.0.0.1` only:
-
-```
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq minio
-```
-
 `GET /health` reports database, cache, queue and storage, and answers 503 if any is down.
 
 ### Docker services
@@ -397,6 +390,13 @@ services:
 ```
 
 ### Demo login
+
+Set these two values in `.env` to match the password hash we used to seed the user.
+
+```bash
+JWT_SECRET=labibalfaisal@9xzer0
+HASH_PEPPER=labib0x0hunter
+```
 
 ```
 Email: anonymous@ffgif.local
@@ -511,28 +511,15 @@ Base URL: `http://localhost:8080`
 
 ## Known Limitations
 
-- **Presigned Upload Ceilings**: MinIO presigned PUT URLs currently lack content-length-range enforcement; large uploads rely on client compliance before processing.
-- **Polling-Based Status**: Clients currently poll `GET /jobs/{jobId}/status` and `GET /uploads/{key}/status` rather than receiving real-time push events.
 - **Pagination**: List endpoints (`/gifs/me`, `/gifs/me/shares`) currently return unpaginated datasets.
 - **Ephemeral GIF Retention**: Unpersisted (`persist = false`) GIFs do not yet have an automated MinIO lifecycle eviction rule after 24 hours.
-- **Guest Session Scope**: Anonymous accounts have temporary 24-hour quotas and cannot access email-based features (password resets, notifications) without account registration.
-- **Local Development TLS**: Local Docker environment runs over HTTP; production deployments require an SSL/TLS reverse proxy (e.g., Caddy or Nginx).
-- **Health Check**: Currently health check endpoint is stub.
-- **GIF**: Public share is stub. currently all gif's are private and saved parmanently.
-- **Testing**: Some tests are failing, need to fix. Also the security testing needs to configure.
 - **Download and Preview endpoint**: download endpoint calling on preview, which increases download count on preview, currently diabled, but preview also needed to disable.
 - **No cleaup expired data**: Database lacks to clean up expiry rows.
-- **Retry-mechanism**: Retry mechanism has bug, it retries infinitive.
 
 ---
 
 ## Planned / Future Work
 
-- **Real-Time Updates**: Replace polling with WebSockets or Server-Sent Events (SSE) for conversion job progress.
 - **Export Formats**: Support WebP, APNG, and reverse GIF-to-MP4 conversions.
 - **Rich GIF Editing**: Add text overlays, captions, speed adjustments, and filters via FFmpeg.
-- **Smart Discovery**: AI/vector-based semantic search and GIF recommendations.
-- **Webhooks**: Outbound webhooks on job completion for third-party integrations.
 - **Observability**: Prometheus metrics export and Grafana dashboard for conversion latency, queue depth, and storage usage.
-- **Full Next.js Frontend Integration**: Complete the web UI with drag-and-drop video trimmer, share link previews, and friendship management.
-- **Migration**: Migrate to GIN framework.

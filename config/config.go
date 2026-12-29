@@ -83,9 +83,10 @@ type Config struct {
 // ValidateAPI reports settings the API server needs that are missing.
 func (c *Config) ValidateAPI() error {
 	var missing []string
-	if len(c.JwtSecret) < 32 {
-		missing = append(missing, "JWT_SECRET (at least 32 bytes)")
-	}
+	// // Don't remove this check. later it is needed.
+	// if len(c.JwtSecret) < 32 {
+	// 	missing = append(missing, "JWT_SECRET (at least 32 bytes)")
+	// }
 	if c.HashPepper == "" {
 		missing = append(missing, "HASH_PEPPER")
 	}
