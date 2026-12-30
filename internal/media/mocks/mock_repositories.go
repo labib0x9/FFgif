@@ -522,3 +522,57 @@ func (mr *MockLastVideoRepositoryMockRecorder) GetLastVideo(ctx, user_id any) *g
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLastVideo", reflect.TypeOf((*MockLastVideoRepository)(nil).GetLastVideo), ctx, user_id)
 }
+
+// MockVideoProcessor is a mock of VideoProcessor interface.
+type MockVideoProcessor struct {
+	ctrl     *gomock.Controller
+	recorder *MockVideoProcessorMockRecorder
+	isgomock struct{}
+}
+
+// MockVideoProcessorMockRecorder is the mock recorder for MockVideoProcessor.
+type MockVideoProcessorMockRecorder struct {
+	mock *MockVideoProcessor
+}
+
+// NewMockVideoProcessor creates a new mock instance.
+func NewMockVideoProcessor(ctrl *gomock.Controller) *MockVideoProcessor {
+	mock := &MockVideoProcessor{ctrl: ctrl}
+	mock.recorder = &MockVideoProcessorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockVideoProcessor) EXPECT() *MockVideoProcessorMockRecorder {
+	return m.recorder
+}
+
+// PreProcess mocks base method.
+func (m *MockVideoProcessor) PreProcess(ctx context.Context, key string) (*media.PreProcessResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreProcess", ctx, key)
+	ret0, _ := ret[0].(*media.PreProcessResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PreProcess indicates an expected call of PreProcess.
+func (mr *MockVideoProcessorMockRecorder) PreProcess(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreProcess", reflect.TypeOf((*MockVideoProcessor)(nil).PreProcess), ctx, key)
+}
+
+// Process mocks base method.
+func (m *MockVideoProcessor) Process(ctx context.Context, JobId, Key string, Start, End float32, Width, FPS int, Loop bool) (*media.JobResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Process", ctx, JobId, Key, Start, End, Width, FPS, Loop)
+	ret0, _ := ret[0].(*media.JobResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Process indicates an expected call of Process.
+func (mr *MockVideoProcessorMockRecorder) Process(ctx, JobId, Key, Start, End, Width, FPS, Loop any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Process", reflect.TypeOf((*MockVideoProcessor)(nil).Process), ctx, JobId, Key, Start, End, Width, FPS, Loop)
+}
