@@ -79,7 +79,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/health",
+            "url": "{{baseUrl}}/v1/health",
             "auth": {
               "type": "noauth"
             }
@@ -152,7 +152,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -215,7 +215,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -266,7 +266,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -311,7 +311,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -356,7 +356,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -402,7 +402,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -447,7 +447,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -492,7 +492,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -537,7 +537,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -582,7 +582,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/signup",
+            "url": "{{baseUrl}}/v1/auth/signup",
             "auth": {
               "type": "noauth"
             },
@@ -627,7 +627,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -672,7 +672,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -714,7 +714,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/auth/verify",
+            "url": "{{baseUrl}}/v1/auth/verify",
             "auth": {
               "type": "noauth"
             }
@@ -745,7 +745,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/auth/verify?token=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+            "url": "{{baseUrl}}/v1/auth/verify?token=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
             "auth": {
               "type": "noauth"
             }
@@ -781,7 +781,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/verify/resend",
+            "url": "{{baseUrl}}/v1/auth/verify/resend",
             "auth": {
               "type": "noauth"
             },
@@ -821,7 +821,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/verify/resend",
+            "url": "{{baseUrl}}/v1/auth/verify/resend",
             "auth": {
               "type": "noauth"
             },
@@ -866,7 +866,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/forgot-password",
+            "url": "{{baseUrl}}/v1/auth/forgot-password",
             "auth": {
               "type": "noauth"
             },
@@ -908,7 +908,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/forgot-password",
+            "url": "{{baseUrl}}/v1/auth/forgot-password",
             "auth": {
               "type": "noauth"
             },
@@ -950,7 +950,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/forgot-password",
+            "url": "{{baseUrl}}/v1/auth/forgot-password",
             "auth": {
               "type": "noauth"
             },
@@ -990,7 +990,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/auth/reset",
+            "url": "{{baseUrl}}/v1/auth/reset",
             "auth": {
               "type": "noauth"
             }
@@ -1021,7 +1021,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/auth/reset?token=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+            "url": "{{baseUrl}}/v1/auth/reset?token=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
             "auth": {
               "type": "noauth"
             }
@@ -1058,7 +1058,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/reset",
+            "url": "{{baseUrl}}/v1/auth/reset",
             "auth": {
               "type": "noauth"
             },
@@ -1103,7 +1103,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/reset",
+            "url": "{{baseUrl}}/v1/auth/reset",
             "auth": {
               "type": "noauth"
             },
@@ -1148,7 +1148,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/reset",
+            "url": "{{baseUrl}}/v1/auth/reset",
             "auth": {
               "type": "noauth"
             },
@@ -1188,7 +1188,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/auth/logout",
+            "url": "{{baseUrl}}/v1/auth/logout",
             "auth": {
               "type": "noauth"
             }
@@ -1226,7 +1226,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile"
+            "url": "{{baseUrl}}/v1/users/me/profile"
           },
           "event": [
             {
@@ -1261,7 +1261,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/{{userA_id}}/profile"
+            "url": "{{baseUrl}}/v1/users/{{userA_id}}/profile"
           },
           "event": [
             {
@@ -1284,7 +1284,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/{{userB_id}}/profile"
+            "url": "{{baseUrl}}/v1/users/{{userB_id}}/profile"
           },
           "event": [
             {
@@ -1311,7 +1311,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/not-a-uuid/profile"
+            "url": "{{baseUrl}}/v1/users/not-a-uuid/profile"
           },
           "event": [
             {
@@ -1339,7 +1339,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/ffffffff-ffff-4fff-bfff-ffffffffffff/profile"
+            "url": "{{baseUrl}}/v1/users/ffffffff-ffff-4fff-bfff-ffffffffffff/profile"
           },
           "event": [
             {
@@ -1367,7 +1367,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "auth": {
               "type": "noauth"
             }
@@ -1399,7 +1399,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1438,7 +1438,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/quota"
+            "url": "{{baseUrl}}/v1/users/me/quota"
           },
           "event": [
             {
@@ -1472,7 +1472,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullname\": \"Postman Tester\"\n}",
@@ -1518,7 +1518,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullname\": \"Postman Tester\"\n}",
@@ -1564,7 +1564,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{",
@@ -1610,7 +1610,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullname\": \"Postman Tester {{runId}}\"\n}",
@@ -1651,7 +1651,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullname\": \"Should Not Apply\"\n}",
@@ -1688,7 +1688,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile"
+            "url": "{{baseUrl}}/v1/users/me/profile"
           },
           "event": [
             {
@@ -1722,7 +1722,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "body": {
               "mode": "raw",
               "raw": "{{restoreProfileBody}}",
@@ -1759,7 +1759,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me",
+            "url": "{{baseUrl}}/v1/users/me",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"password\": \"Definitely#Wrong1\"\n}",
@@ -1802,7 +1802,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me",
+            "url": "{{baseUrl}}/v1/users/me",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -1844,7 +1844,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me",
+            "url": "{{baseUrl}}/v1/users/me",
             "auth": {
               "type": "noauth"
             },
@@ -1896,7 +1896,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"{{userB_id}}\"\n}",
@@ -1927,12 +1927,12 @@
                   "  return Array.isArray(body) ? body : [];",
                   "};",
                   "(async () => {",
-                  "  const friends = await list(\"/friends\", tokA);",
-                  "  for (const f of friends.filter((f) => f.user_id === idB)) await call(\"DELETE\", \"/friends/\" + f.id, tokA);",
-                  "  const inA = await list(\"/friends/requests\", tokA);",
-                  "  for (const f of inA.filter((f) => f.user_id === idB)) await call(\"DELETE\", \"/friends/requests/\" + f.id, tokA);",
-                  "  const inB = await list(\"/friends/requests\", tokB);",
-                  "  for (const f of inB.filter((f) => f.user_id === idA)) await call(\"DELETE\", \"/friends/requests/\" + f.id, tokB);",
+                  "  const friends = await list(\"/v1/friends\", tokA);",
+                  "  for (const f of friends.filter((f) => f.user_id === idB)) await call(\"DELETE\", \"/v1/friends/\" + f.id, tokA);",
+                  "  const inA = await list(\"/v1/friends/requests\", tokA);",
+                  "  for (const f of inA.filter((f) => f.user_id === idB)) await call(\"DELETE\", \"/v1/friends/requests/\" + f.id, tokA);",
+                  "  const inB = await list(\"/v1/friends/requests\", tokB);",
+                  "  for (const f of inB.filter((f) => f.user_id === idA)) await call(\"DELETE\", \"/v1/friends/requests/\" + f.id, tokB);",
                   "})().catch((e) => console.error(\"friend cleanup failed\", e));",
                   ""
                 ]
@@ -1971,7 +1971,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"{{userB_id}}\"\n}",
@@ -2013,7 +2013,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"{{userA_id}}\"\n}",
@@ -2055,7 +2055,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"ffffffff-ffff-4fff-bfff-ffffffffffff\"\n}",
@@ -2097,7 +2097,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"bob\"\n}",
@@ -2139,7 +2139,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{",
@@ -2176,7 +2176,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2220,7 +2220,7 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests/{{friendshipId}}"
+            "url": "{{baseUrl}}/v1/friends/requests/{{friendshipId}}"
           },
           "event": [
             {
@@ -2248,7 +2248,7 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests/not-a-uuid",
+            "url": "{{baseUrl}}/v1/friends/requests/not-a-uuid",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2286,7 +2286,7 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests/ffffffff-ffff-4fff-bfff-ffffffffffff",
+            "url": "{{baseUrl}}/v1/friends/requests/ffffffff-ffff-4fff-bfff-ffffffffffff",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2324,7 +2324,7 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests/{{friendshipId}}",
+            "url": "{{baseUrl}}/v1/friends/requests/{{friendshipId}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2357,7 +2357,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends"
+            "url": "{{baseUrl}}/v1/friends"
           },
           "event": [
             {
@@ -2386,7 +2386,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends",
+            "url": "{{baseUrl}}/v1/friends",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2425,7 +2425,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/friends/{{friendshipId}}"
+            "url": "{{baseUrl}}/v1/friends/{{friendshipId}}"
           },
           "event": [
             {
@@ -2448,7 +2448,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends"
+            "url": "{{baseUrl}}/v1/friends"
           },
           "event": [
             {
@@ -2482,7 +2482,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"addressee_id\": \"{{userB_id}}\"\n}",
@@ -2514,7 +2514,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests/{{friendshipId}}",
+            "url": "{{baseUrl}}/v1/friends/requests/{{friendshipId}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2547,7 +2547,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends/requests",
+            "url": "{{baseUrl}}/v1/friends/requests",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2586,7 +2586,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/friends/ffffffff-ffff-4fff-bfff-ffffffffffff"
+            "url": "{{baseUrl}}/v1/friends/ffffffff-ffff-4fff-bfff-ffffffffffff"
           },
           "event": [
             {
@@ -2614,7 +2614,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/friends",
+            "url": "{{baseUrl}}/v1/friends",
             "auth": {
               "type": "noauth"
             }
@@ -2652,7 +2652,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?page=1&limit=5"
+            "url": "{{baseUrl}}/v1/gifs/me?page=1&limit=5"
           },
           "event": [
             {
@@ -2686,7 +2686,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?status=private&limit=20"
+            "url": "{{baseUrl}}/v1/gifs/me?status=private&limit=20"
           },
           "event": [
             {
@@ -2718,7 +2718,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?status=public&limit=5"
+            "url": "{{baseUrl}}/v1/gifs/me?status=public&limit=5"
           },
           "event": [
             {
@@ -2748,7 +2748,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?limit=1000"
+            "url": "{{baseUrl}}/v1/gifs/me?limit=1000"
           },
           "event": [
             {
@@ -2771,7 +2771,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?status=bogus"
+            "url": "{{baseUrl}}/v1/gifs/me?status=bogus"
           },
           "event": [
             {
@@ -2799,7 +2799,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?page=0"
+            "url": "{{baseUrl}}/v1/gifs/me?page=0"
           },
           "event": [
             {
@@ -2827,7 +2827,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me?limit=abc"
+            "url": "{{baseUrl}}/v1/gifs/me?limit=abc"
           },
           "event": [
             {
@@ -2855,7 +2855,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/recents"
+            "url": "{{baseUrl}}/v1/gifs/me/recents"
           },
           "event": [
             {
@@ -2882,7 +2882,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}"
           },
           "event": [
             {
@@ -2910,7 +2910,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/pm-missing-{{runId}}.gif"
+            "url": "{{baseUrl}}/v1/gifs/me/pm-missing-{{runId}}.gif"
           },
           "event": [
             {
@@ -2938,7 +2938,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/bad..key"
+            "url": "{{baseUrl}}/v1/gifs/me/bad..key"
           },
           "event": [
             {
@@ -2966,7 +2966,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3009,7 +3009,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman {{runId}}\"\n}",
@@ -3055,7 +3055,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman {{runId}}\"\n}",
@@ -3101,7 +3101,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3157,7 +3157,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "body": {
               "mode": "raw",
               "raw": "{} {}",
@@ -3203,7 +3203,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Postman {{runId}}\"\n}",
@@ -3235,7 +3235,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}"
           },
           "event": [
             {
@@ -3270,7 +3270,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "body": {
               "mode": "raw",
               "raw": "{{restoreGifBody}}",
@@ -3302,7 +3302,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/download"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/download"
           },
           "event": [
             {
@@ -3325,7 +3325,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/thumbnail"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/thumbnail"
           },
           "event": [
             {
@@ -3348,7 +3348,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/media"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/media"
           },
           "event": [
             {
@@ -3373,7 +3373,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/media",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/media",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3411,7 +3411,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/download",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/download",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3449,7 +3449,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{publicGifKey}}/media",
+            "url": "{{baseUrl}}/v1/gifs/me/{{publicGifKey}}/media",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3494,7 +3494,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/user/{{userA_id}}?limit=50",
+            "url": "{{baseUrl}}/v1/gifs/user/{{userA_id}}?limit=50",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3530,7 +3530,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/user/not-a-uuid"
+            "url": "{{baseUrl}}/v1/gifs/user/not-a-uuid"
           },
           "event": [
             {
@@ -3558,7 +3558,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -3596,7 +3596,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/pm-missing-{{runId}}.gif"
+            "url": "{{baseUrl}}/v1/gifs/me/pm-missing-{{runId}}.gif"
           },
           "event": [
             {
@@ -3624,7 +3624,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/recents/pm-missing-{{runId}}.gif/save"
+            "url": "{{baseUrl}}/v1/gifs/me/recents/pm-missing-{{runId}}.gif/save"
           },
           "event": [
             {
@@ -3652,7 +3652,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me",
+            "url": "{{baseUrl}}/v1/gifs/me",
             "auth": {
               "type": "noauth"
             }
@@ -3695,7 +3695,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"postman-clip.mp4\"\n}",
@@ -3741,7 +3741,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"postman-clip.mov\",\n  \"size\": 1024\n}",
@@ -3777,7 +3777,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"huge.mp4\",\n  \"size\": 10000000000000\n}",
@@ -3819,7 +3819,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"notes.txt\"\n}",
@@ -3861,7 +3861,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"../clip.mp4\"\n}",
@@ -3903,7 +3903,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"filename\": \"clip.mp4\",\n  \"size\": -1\n}",
@@ -3945,7 +3945,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "body": {
               "mode": "raw",
               "raw": "{\"filename\":\"clip.mp4\"} {\"x\":1}",
@@ -3982,7 +3982,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/uploads/{{uploadKey}}/status"
+            "url": "{{baseUrl}}/v1/uploads/{{uploadKey}}/status"
           },
           "event": [
             {
@@ -4005,7 +4005,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/uploads/00000000-0000-0000-0000-000000000001:pm.mp4/status"
+            "url": "{{baseUrl}}/v1/uploads/00000000-0000-0000-0000-000000000001:pm.mp4/status"
           },
           "event": [
             {
@@ -4033,7 +4033,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/uploads/{{uploadKey}}/stream"
+            "url": "{{baseUrl}}/v1/uploads/{{uploadKey}}/stream"
           },
           "event": [
             {
@@ -4061,7 +4061,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/uploads/last"
+            "url": "{{baseUrl}}/v1/uploads/last"
           },
           "event": [
             {
@@ -4098,7 +4098,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"upload_key\": \"{{uploadKey}}\",\n  \"start_time\": 0,\n  \"end_time\": 3,\n  \"width\": 320,\n  \"fps\": 10,\n  \"loop\": true\n}",
@@ -4140,7 +4140,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"upload_key\": \"{{uploadKey}}\",\n  \"start_time\": 0,\n  \"end_time\": 61,\n  \"width\": 320,\n  \"fps\": 10,\n  \"loop\": true\n}",
@@ -4182,7 +4182,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"upload_key\": \"{{uploadKey}}\",\n  \"start_time\": 5,\n  \"end_time\": 2,\n  \"width\": 320,\n  \"fps\": 10,\n  \"loop\": true\n}",
@@ -4224,7 +4224,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"upload_key\": \"{{uploadKey}}\",\n  \"start_time\": 0,\n  \"end_time\": 3,\n  \"width\": 50,\n  \"fps\": 10,\n  \"loop\": true\n}",
@@ -4266,7 +4266,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"upload_key\": \"{{uploadKey}}\",\n  \"start_time\": 0,\n  \"end_time\": 3,\n  \"width\": 320,\n  \"fps\": 60,\n  \"loop\": true\n}",
@@ -4308,7 +4308,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/jobs",
+            "url": "{{baseUrl}}/v1/jobs",
             "body": {
               "mode": "raw",
               "raw": "{",
@@ -4345,7 +4345,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/jobs/ffffffff-ffff-4fff-bfff-ffffffffffff/status"
+            "url": "{{baseUrl}}/v1/jobs/ffffffff-ffff-4fff-bfff-ffffffffffff/status"
           },
           "event": [
             {
@@ -4373,7 +4373,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/jobs/not-a-uuid/status"
+            "url": "{{baseUrl}}/v1/jobs/not-a-uuid/status"
           },
           "event": [
             {
@@ -4406,7 +4406,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/uploads",
+            "url": "{{baseUrl}}/v1/uploads",
             "auth": {
               "type": "noauth"
             },
@@ -4458,7 +4458,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"{{userB_email}}\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -4508,7 +4508,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"pmnobody{{runId}}@example.com\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -4550,7 +4550,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"{{userB_email}}\",\n  \"expire_at\": \"{{pastExpiry}}\"\n}",
@@ -4592,7 +4592,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"nope\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -4634,7 +4634,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"{{userA_email}}\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -4676,7 +4676,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4728,7 +4728,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/gifs/me/pm-missing-{{runId}}.gif/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/pm-missing-{{runId}}.gif/shares",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"shared_with\": \"{{userB_email}}\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -4765,7 +4765,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/shares",
+            "url": "{{baseUrl}}/v1/gifs/me/shares",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4804,7 +4804,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/shares"
+            "url": "{{baseUrl}}/v1/gifs/me/shares"
           },
           "event": [
             {
@@ -4831,7 +4831,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/media",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/media",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4863,7 +4863,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/thumbnail",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/thumbnail",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4895,7 +4895,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares/{{userB_id}}",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares/{{userB_id}}",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4933,7 +4933,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares/ffffffff-ffff-4fff-bfff-ffffffffffff"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares/ffffffff-ffff-4fff-bfff-ffffffffffff"
           },
           "event": [
             {
@@ -4961,7 +4961,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/shares/{{userB_id}}"
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/shares/{{userB_id}}"
           },
           "event": [
             {
@@ -4984,7 +4984,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{gifKey}}/media",
+            "url": "{{baseUrl}}/v1/gifs/me/{{gifKey}}/media",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -5027,7 +5027,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/s",
+            "url": "{{baseUrl}}/v1/s",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"gif_key\": \"{{gifKey}}\",\n  \"email\": \"{{shareRecipientEmail}}\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -5054,7 +5054,7 @@
                   "  ",
                   "  const token = pm.response.json().token;",
                   "  pm.test(\"returns a token\", () => pm.expect(token).to.be.a(\"string\").and.have.length.within(16, 64));",
-                  "  pm.test(\"Location is the link\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/s/\" + token));",
+                  "  pm.test(\"Location is the link\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/v1/s/\" + token));",
                   "  pm.collectionVariables.set(\"shareToken\", token);",
                   "  ",
                   "}"
@@ -5073,7 +5073,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/s",
+            "url": "{{baseUrl}}/v1/s",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -5125,7 +5125,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/s",
+            "url": "{{baseUrl}}/v1/s",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"gif_key\": \"{{gifKey}}\",\n  \"email\": \"{{shareRecipientEmail}}\",\n  \"expire_at\": \"{{pastExpiry}}\"\n}",
@@ -5167,7 +5167,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/s",
+            "url": "{{baseUrl}}/v1/s",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"gif_key\": \"pm-missing-{{runId}}.gif\",\n  \"email\": \"{{shareRecipientEmail}}\",\n  \"expire_at\": \"{{shareExpiry}}\"\n}",
@@ -5209,7 +5209,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/s",
+            "url": "{{baseUrl}}/v1/s",
             "auth": {
               "type": "noauth"
             },
@@ -5250,7 +5250,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/{{shareToken}}",
+            "url": "{{baseUrl}}/v1/s/{{shareToken}}",
             "auth": {
               "type": "noauth"
             }
@@ -5271,7 +5271,7 @@
                   "  ",
                   "  pm.test(\"token-scoped media paths only\", () => {",
                   "    const b = pm.response.json();",
-                  "    const base = \"/s/\" + pm.collectionVariables.get(\"shareToken\");",
+                  "    const base = \"/v1/s/\" + pm.collectionVariables.get(\"shareToken\");",
                   "    pm.expect(b.url).to.eql(base + \"/gif\");",
                   "    if (b.thumbnail_url) pm.expect(b.thumbnail_url).to.eql(base + \"/thumbnail\");",
                   "    pm.expect(b).to.not.have.any.keys(\"gif_key\", \"key\", \"owner_id\", \"email\");",
@@ -5289,7 +5289,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/{{shareToken}}/download",
+            "url": "{{baseUrl}}/v1/s/{{shareToken}}/download",
             "auth": {
               "type": "noauth"
             }
@@ -5320,7 +5320,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/{{shareToken}}/gif",
+            "url": "{{baseUrl}}/v1/s/{{shareToken}}/gif",
             "auth": {
               "type": "noauth"
             }
@@ -5354,7 +5354,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/{{shareToken}}/thumbnail",
+            "url": "{{baseUrl}}/v1/s/{{shareToken}}/thumbnail",
             "auth": {
               "type": "noauth"
             }
@@ -5383,7 +5383,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+            "url": "{{baseUrl}}/v1/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
             "auth": {
               "type": "noauth"
             }
@@ -5414,7 +5414,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef/download",
+            "url": "{{baseUrl}}/v1/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef/download",
             "auth": {
               "type": "noauth"
             }
@@ -5445,7 +5445,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef/gif",
+            "url": "{{baseUrl}}/v1/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef/gif",
             "auth": {
               "type": "noauth"
             }
@@ -5479,7 +5479,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef0",
+            "url": "{{baseUrl}}/v1/s/deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef0",
             "auth": {
               "type": "noauth"
             }
@@ -5516,7 +5516,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/recents/{{recentKey}}/save"
+            "url": "{{baseUrl}}/v1/gifs/me/recents/{{recentKey}}/save"
           },
           "event": [
             {
@@ -5551,7 +5551,7 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{deleteGifKey}}"
+            "url": "{{baseUrl}}/v1/gifs/me/{{deleteGifKey}}"
           },
           "event": [
             {
@@ -5592,7 +5592,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/gifs/me/{{deleteGifKey}}"
+            "url": "{{baseUrl}}/v1/gifs/me/{{deleteGifKey}}"
           },
           "event": [
             {
@@ -5638,7 +5638,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -5691,7 +5691,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me",
+            "url": "{{baseUrl}}/v1/users/me",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -5746,7 +5746,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -5821,7 +5821,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"Definitely#Wrong1\",\n  \"password\": \"{{tempPassword}}\",\n  \"confirm_password\": \"{{tempPassword}}\"\n}",
@@ -5864,7 +5864,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"{{userA_password}}\",\n  \"password\": \"{{tempPassword}}\",\n  \"confirm_password\": \"Other#Pass1\"\n}",
@@ -5906,7 +5906,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"{{userA_password}}\",\n  \"password\": \"{{userA_password}}\",\n  \"confirm_password\": \"{{userA_password}}\"\n}",
@@ -5948,7 +5948,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"{{userA_password}}\",\n  \"password\": \"password123\",\n  \"confirm_password\": \"password123\"\n}",
@@ -5990,7 +5990,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"{{userA_password}}\",\n  \"password\": \"{{tempPassword}}\",\n  \"confirm_password\": \"{{tempPassword}}\"\n}",
@@ -6022,7 +6022,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile"
+            "url": "{{baseUrl}}/v1/users/me/profile"
           },
           "event": [
             {
@@ -6056,7 +6056,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/auth/login",
+            "url": "{{baseUrl}}/v1/auth/login",
             "auth": {
               "type": "noauth"
             },
@@ -6096,7 +6096,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/users/me/change-password",
+            "url": "{{baseUrl}}/v1/users/me/change-password",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"current_password\": \"{{tempPassword}}\",\n  \"password\": \"{{userA_password}}\",\n  \"confirm_password\": \"{{userA_password}}\"\n}",
@@ -6127,7 +6127,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/auth/logout",
+            "url": "{{baseUrl}}/v1/auth/logout",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -6160,7 +6160,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/users/me/profile",
+            "url": "{{baseUrl}}/v1/users/me/profile",
             "auth": {
               "type": "bearer",
               "bearer": [

@@ -48,24 +48,24 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	}
 
 	// Literal segments ("recents") take precedence over {key} in ServeMux.
-	route("GET /gifs/me", h.GetGifs)
-	route("GET /gifs/me/recents", h.GetRecents)
-	route("GET /gifs/user/{userId}", h.GetGifsByUserID)
-	route("GET /gifs/me/{key}", h.GetByKey)
-	route("GET /gifs/me/{key}/download", h.Download)
-	route("GET /gifs/me/{key}/thumbnail", h.GetGifThumbnail)
-	route("GET /gifs/me/{key}/media", h.GetGifMedia)
-	route("PATCH /gifs/me/{key}", h.Update, body)
-	route("DELETE /gifs/me/{key}", h.Delete)
-	route("POST /gifs/me/recents/{key}/save", h.Save)
+	route("GET /v1/gifs/me", h.GetGifs)
+	route("GET /v1/gifs/me/recents", h.GetRecents)
+	route("GET /v1/gifs/user/{userId}", h.GetGifsByUserID)
+	route("GET /v1/gifs/me/{key}", h.GetByKey)
+	route("GET /v1/gifs/me/{key}/download", h.Download)
+	route("GET /v1/gifs/me/{key}/thumbnail", h.GetGifThumbnail)
+	route("GET /v1/gifs/me/{key}/media", h.GetGifMedia)
+	route("PATCH /v1/gifs/me/{key}", h.Update, body)
+	route("DELETE /v1/gifs/me/{key}", h.Delete)
+	route("POST /v1/gifs/me/recents/{key}/save", h.Save)
 
-	route("GET /uploads/{key}/status", h.Status)
-	route("GET /uploads/{key}/stream", h.Stream)
-	route("GET /uploads/last", h.LastVideo)
-	route("POST /uploads", h.Upload, body)
+	route("GET /v1/uploads/{key}/status", h.Status)
+	route("GET /v1/uploads/{key}/stream", h.Stream)
+	route("GET /v1/uploads/last", h.LastVideo)
+	route("POST /v1/uploads", h.Upload, body)
 
-	route("GET /jobs/{jobId}/status", h.ConversionStatus)
-	route("POST /jobs", h.Convert, body)
+	route("GET /v1/jobs/{jobId}/status", h.ConversionStatus)
+	route("POST /v1/jobs", h.Convert, body)
 }
 
 // requireUser returns the authenticated user id, or answers 401.
@@ -255,7 +255,7 @@ func (h *Handler) Convert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Location", "/jobs/"+result.Id+"/status")
+	w.Header().Set("Location", "/v1/jobs/"+result.Id+"/status")
 	httpx.SendJson(w, map[string]string{
 		"job_id": result.Id,
 		"status": result.Status,
@@ -420,7 +420,7 @@ func (h *Handler) LastVideo(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "LastVideo", err)
 		return
 	}
-	w.Header().Set("Location", "/uploads/"+url.PathEscape(result.FileKey)+"/stream")
+	w.Header().Set("Location", "/v1/uploads/"+url.PathEscape(result.FileKey)+"/stream")
 	httpx.SendJson(w, result, http.StatusOK)
 }
 
@@ -458,7 +458,7 @@ func (h *Handler) Status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == "ok" {
-		w.Header().Set("Location", "/uploads/"+url.PathEscape(streamingKey)+"/stream")
+		w.Header().Set("Location", "/v1/uploads/"+url.PathEscape(streamingKey)+"/stream")
 	}
 	httpx.SendJson(w, map[string]string{"status": status}, http.StatusOK)
 }
@@ -553,6 +553,6 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Location", "/uploads/"+url.PathEscape(result.Key))
+	w.Header().Set("Location", "/v1/uploads/"+url.PathEscape(result.Key))
 	httpx.SendJson(w, result, http.StatusCreated)
 }

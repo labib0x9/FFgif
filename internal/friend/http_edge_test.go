@@ -81,7 +81,7 @@ func TestEdge_Friend_SendRequestValidation(t *testing.T) {
 		`[]`:                            http.StatusBadRequest,
 	} {
 		svc, h := newH(nil)
-		w := hit(h.SendRequest, authedReq(http.MethodPost, "/friends/requests", body))
+		w := hit(h.SendRequest, authedReq(http.MethodPost, "/v1/friends/requests", body))
 		if w.Code != want {
 			t.Errorf("body %s: status %d, want %d", body, w.Code, want)
 		}
@@ -98,7 +98,7 @@ func TestEdge_Friend_SendRequestErrorMapping(t *testing.T) {
 		friend.ErrNotFound:         http.StatusNotFound,
 	} {
 		_, h := newH(err)
-		w := hit(h.SendRequest, authedReq(http.MethodPost, "/friends/requests", `{"addressee_id":"66666666-6666-4666-8666-666666666666"}`))
+		w := hit(h.SendRequest, authedReq(http.MethodPost, "/v1/friends/requests", `{"addressee_id":"66666666-6666-4666-8666-666666666666"}`))
 		if w.Code != want {
 			t.Errorf("%v: status %d, want %d", err, w.Code, want)
 		}
@@ -126,7 +126,7 @@ func TestEdge_Friend_MalformedIdIs400AndNeverReachesTheService(t *testing.T) {
 		"Remove": func(h *friend.Handler) http.HandlerFunc { return h.Remove },
 	} {
 		svc, h := newH(nil)
-		r := authedReq(http.MethodPatch, "/friends/requests/abc", "")
+		r := authedReq(http.MethodPatch, "/v1/friends/requests/abc", "")
 		r.SetPathValue("id", "abc")
 		w := hit(pick(h), r)
 		if w.Code != http.StatusBadRequest || len(svc.calls) != 0 {
@@ -155,7 +155,7 @@ func TestEdge_Friend_ForbiddenAndNotFoundMapping(t *testing.T) {
 func TestEdge_Friend_EmptyListsAreJSONArrays(t *testing.T) {
 	_, h := newH(nil)
 	for name, fn := range map[string]http.HandlerFunc{"ListFriends": h.ListFriends, "ListPending": h.ListPendingIncoming} {
-		w := hit(fn, authedReq(http.MethodGet, "/friends", ""))
+		w := hit(fn, authedReq(http.MethodGet, "/v1/friends", ""))
 		if body := strings.TrimSpace(w.Body.String()); body == "null" {
 			t.Errorf("%s: body is null, want []", name)
 		}

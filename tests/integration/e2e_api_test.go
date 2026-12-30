@@ -627,7 +627,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		"password":         "Password123!",
 		"confirm_password": "Password123!",
 	})
-	signupReq := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(signupPayload))
+	signupReq := httptest.NewRequest(http.MethodPost, "/v1/auth/signup", bytes.NewReader(signupPayload))
 	signupRec := httptest.NewRecorder()
 	authH.Signup(signupRec, signupReq)
 
@@ -640,7 +640,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 2. Verify User 1 using Token
 	emailMsg := queue.PublishedEmails[0]
-	verifyReq := httptest.NewRequest(http.MethodGet, "/auth/verify?token="+emailMsg.Token, nil)
+	verifyReq := httptest.NewRequest(http.MethodGet, "/v1/auth/verify?token="+emailMsg.Token, nil)
 	verifyRec := httptest.NewRecorder()
 	authH.Verify(verifyRec, verifyReq)
 
@@ -653,7 +653,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		"email":    "alice@example.com",
 		"password": "Password123!",
 	})
-	loginReq := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(loginPayload))
+	loginReq := httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(loginPayload))
 	loginRec := httptest.NewRecorder()
 	authH.Login(loginRec, loginReq)
 
@@ -668,7 +668,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	}
 
 	// 4. Query Profile
-	profileReq := httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
+	profileReq := httptest.NewRequest(http.MethodGet, "/v1/users/profile/me", nil)
 	profileReq.Header.Set("Authorization", "Bearer "+token1)
 	profileRec := httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.GetProfile)).ServeHTTP(profileRec, profileReq)
@@ -678,7 +678,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	}
 
 	// 5. Query Quota
-	quotaReq := httptest.NewRequest(http.MethodGet, "/users/me/quota", nil)
+	quotaReq := httptest.NewRequest(http.MethodGet, "/v1/users/me/quota", nil)
 	quotaReq.Header.Set("Authorization", "Bearer "+token1)
 	quotaRec := httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.GetQuota)).ServeHTTP(quotaRec, quotaReq)
@@ -689,7 +689,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 6. Request Presigned Upload URL
 	uploadPayload, _ := json.Marshal(map[string]string{"filename": "video.mp4"})
-	uploadReq := httptest.NewRequest(http.MethodPost, "/uploads", bytes.NewReader(uploadPayload))
+	uploadReq := httptest.NewRequest(http.MethodPost, "/v1/uploads", bytes.NewReader(uploadPayload))
 	uploadReq.Header.Set("Authorization", "Bearer "+token1)
 	uploadRec := httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(mediaH.Upload)).ServeHTTP(uploadRec, uploadReq)
@@ -780,7 +780,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		"password":         "Password123!",
 		"confirm_password": "Password123!",
 	})
-	bobSignupReq := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bobSignup))
+	bobSignupReq := httptest.NewRequest(http.MethodPost, "/v1/auth/signup", bytes.NewReader(bobSignup))
 	bobSignupRec := httptest.NewRecorder()
 	authH.Signup(bobSignupRec, bobSignupReq)
 
@@ -788,7 +788,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 	authRepo.SetVerified(context.Background(), bobUser.Id)
 
 	bobLogin, _ := json.Marshal(map[string]string{"email": "bob@example.com", "password": "Password123!"})
-	bobLoginReq := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(bobLogin))
+	bobLoginReq := httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(bobLogin))
 	bobLoginRec := httptest.NewRecorder()
 	authH.Login(bobLoginRec, bobLoginReq)
 
@@ -798,13 +798,13 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 11. Alice Shares GIF with Bob
 	shareMux := http.NewServeMux()
-	shareMux.Handle("POST /gifs/me/{key}/shares", middlewares.Auth(http.HandlerFunc(shareH.Create)))
+	shareMux.Handle("POST /v1/gifs/me/{key}/shares", middlewares.Auth(http.HandlerFunc(shareH.Create)))
 
 	sharePayload, _ := json.Marshal(map[string]any{
 		"shared_with": "bob@example.com",
 		"expire_at":   time.Now().Add(24 * time.Hour),
 	})
-	shareReq := httptest.NewRequest(http.MethodPost, "/gifs/me/"+generatedGifKey+"/shares", bytes.NewReader(sharePayload))
+	shareReq := httptest.NewRequest(http.MethodPost, "/v1/gifs/me/"+generatedGifKey+"/shares", bytes.NewReader(sharePayload))
 	shareReq.Header.Set("Authorization", "Bearer "+token1)
 	shareRec := httptest.NewRecorder()
 	shareMux.ServeHTTP(shareRec, shareReq)
@@ -815,9 +815,9 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 12. Bob Downloads Shared GIF
 	downloadMux := http.NewServeMux()
-	downloadMux.Handle("GET /gifs/me/{key}/download", middlewares.Auth(http.HandlerFunc(mediaH.Download)))
+	downloadMux.Handle("GET /v1/gifs/me/{key}/download", middlewares.Auth(http.HandlerFunc(mediaH.Download)))
 
-	bobDownloadReq := httptest.NewRequest(http.MethodGet, "/gifs/me/"+generatedGifKey+"/download", nil)
+	bobDownloadReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/"+generatedGifKey+"/download", nil)
 	bobDownloadReq.Header.Set("Authorization", "Bearer "+token2)
 	bobDownloadRec := httptest.NewRecorder()
 	downloadMux.ServeHTTP(bobDownloadRec, bobDownloadReq)
@@ -828,9 +828,9 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 13. Alice Deletes Share with Bob
 	deleteShareMux := http.NewServeMux()
-	deleteShareMux.Handle("DELETE /gifs/me/{key}/shares/{shareWithId}", middlewares.Auth(http.HandlerFunc(shareH.Delete)))
+	deleteShareMux.Handle("DELETE /v1/gifs/me/{key}/shares/{shareWithId}", middlewares.Auth(http.HandlerFunc(shareH.Delete)))
 
-	deleteShareReq := httptest.NewRequest(http.MethodDelete, "/gifs/me/"+generatedGifKey+"/shares/"+bobUser.Id.String(), nil)
+	deleteShareReq := httptest.NewRequest(http.MethodDelete, "/v1/gifs/me/"+generatedGifKey+"/shares/"+bobUser.Id.String(), nil)
 	deleteShareReq.Header.Set("Authorization", "Bearer "+token1)
 	deleteShareRec := httptest.NewRecorder()
 	deleteShareMux.ServeHTTP(deleteShareRec, deleteShareReq)
@@ -841,9 +841,9 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 
 	// 14. Alice Deletes GIF
 	deleteMux := http.NewServeMux()
-	deleteMux.Handle("DELETE /gifs/me/{key}", middlewares.Auth(http.HandlerFunc(mediaH.Delete)))
+	deleteMux.Handle("DELETE /v1/gifs/me/{key}", middlewares.Auth(http.HandlerFunc(mediaH.Delete)))
 
-	deleteReq := httptest.NewRequest(http.MethodDelete, "/gifs/me/"+generatedGifKey, nil)
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/v1/gifs/me/"+generatedGifKey, nil)
 	deleteReq.Header.Set("Authorization", "Bearer "+token1)
 	deleteRec := httptest.NewRecorder()
 	deleteMux.ServeHTTP(deleteRec, deleteReq)
@@ -858,7 +858,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		"password":         "BrandNewPass123!",
 		"confirm_password": "BrandNewPass123!",
 	})
-	changePassReq := httptest.NewRequest(http.MethodPatch, "/users/change-password", bytes.NewReader(changePassPayload))
+	changePassReq := httptest.NewRequest(http.MethodPatch, "/v1/users/change-password", bytes.NewReader(changePassPayload))
 	changePassReq.Header.Set("Authorization", "Bearer "+token1)
 	changePassRec := httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.ChangePassword)).ServeHTTP(changePassRec, changePassReq)
@@ -872,7 +872,7 @@ func TestE2E_FullUserAndJobLifecycle(t *testing.T) {
 		"email":    "alice@example.com",
 		"password": "BrandNewPass123!",
 	})
-	reLoginReq := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(reLoginPayload))
+	reLoginReq := httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(reLoginPayload))
 	reLoginRec := httptest.NewRecorder()
 	authH.Login(reLoginRec, reLoginReq)
 
@@ -894,7 +894,7 @@ func TestE2E_UnauthorizedAndEdgeCases(t *testing.T) {
 	userH := account.NewUserHandler(userService, middlewares, val)
 
 	// 1. Unauthenticated Request to Protected Route
-	req := httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/users/profile/me", nil)
 	rec := httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.GetProfile)).ServeHTTP(rec, req)
 
@@ -903,7 +903,7 @@ func TestE2E_UnauthorizedAndEdgeCases(t *testing.T) {
 	}
 
 	// 2. Request with Invalid/Tampered Token
-	req = httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
+	req = httptest.NewRequest(http.MethodGet, "/v1/users/profile/me", nil)
 	req.Header.Set("Authorization", "Bearer invalid.fake.token")
 	rec = httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.GetProfile)).ServeHTTP(rec, req)
@@ -916,7 +916,7 @@ func TestE2E_UnauthorizedAndEdgeCases(t *testing.T) {
 	validToken, _ := jwtProvider.Create("Blocked User", "blocked-id", "block@example.com", "user")
 	cache.Set(context.Background(), jwt.BlocklistKey(validToken), "1", time.Hour)
 
-	req = httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
+	req = httptest.NewRequest(http.MethodGet, "/v1/users/profile/me", nil)
 	req.Header.Set("Authorization", "Bearer "+validToken)
 	rec = httptest.NewRecorder()
 	middlewares.Auth(http.HandlerFunc(userH.GetProfile)).ServeHTTP(rec, req)

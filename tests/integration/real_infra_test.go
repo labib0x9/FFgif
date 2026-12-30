@@ -217,21 +217,21 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		"password":         "Password123!",
 		"confirm_password": "Password123!",
 	})
-	signupReq := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(signupBody))
+	signupReq := httptest.NewRequest(http.MethodPost, "/v1/auth/signup", bytes.NewReader(signupBody))
 	signupRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(signupRec, signupReq)
 	if signupRec.Code != http.StatusCreated {
-		t.Fatalf("POST /auth/signup failed (%d): %s", signupRec.Code, signupRec.Body.String())
+		t.Fatalf("POST /v1/auth/signup failed (%d): %s", signupRec.Code, signupRec.Body.String())
 	}
 	t.Log("✓ (1/28) POST /auth/signup passed")
 
 	// Route 2: POST /auth/verify/resend
 	resendBody, _ := json.Marshal(map[string]string{"email": aliceEmail})
-	resendReq := httptest.NewRequest(http.MethodPost, "/auth/verify/resend", bytes.NewReader(resendBody))
+	resendReq := httptest.NewRequest(http.MethodPost, "/v1/auth/verify/resend", bytes.NewReader(resendBody))
 	resendRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(resendRec, resendReq)
 	if resendRec.Code != http.StatusOK {
-		t.Fatalf("POST /auth/verify/resend failed (%d): %s", resendRec.Code, resendRec.Body.String())
+		t.Fatalf("POST /v1/auth/verify/resend failed (%d): %s", resendRec.Code, resendRec.Body.String())
 	}
 	t.Log("✓ (2/28) POST /auth/verify/resend passed")
 
@@ -245,11 +245,11 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to retrieve verification token from PostgreSQL: %v", err)
 	}
-	verifyReq := httptest.NewRequest(http.MethodGet, "/auth/verify?token="+verifierToken, nil)
+	verifyReq := httptest.NewRequest(http.MethodGet, "/v1/auth/verify?token="+verifierToken, nil)
 	verifyRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(verifyRec, verifyReq)
 	if verifyRec.Code != http.StatusOK {
-		t.Fatalf("GET /auth/verify failed (%d): %s", verifyRec.Code, verifyRec.Body.String())
+		t.Fatalf("GET /v1/auth/verify failed (%d): %s", verifyRec.Code, verifyRec.Body.String())
 	}
 	t.Log("✓ (3/28) GET /auth/verify passed")
 
@@ -258,11 +258,11 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		"email":    aliceEmail,
 		"password": "Password123!",
 	})
-	loginReq := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(loginBody))
+	loginReq := httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(loginBody))
 	loginRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(loginRec, loginReq)
 	if loginRec.Code != http.StatusOK {
-		t.Fatalf("POST /auth/login failed (%d): %s", loginRec.Code, loginRec.Body.String())
+		t.Fatalf("POST /v1/auth/login failed (%d): %s", loginRec.Code, loginRec.Body.String())
 	}
 	var loginResp map[string]string
 	json.NewDecoder(loginRec.Body).Decode(&loginResp)
@@ -274,11 +274,11 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 
 	// Route 5: POST /auth/forgot-password
 	forgotBody, _ := json.Marshal(map[string]string{"email": aliceEmail})
-	forgotReq := httptest.NewRequest(http.MethodPost, "/auth/forgot-password", bytes.NewReader(forgotBody))
+	forgotReq := httptest.NewRequest(http.MethodPost, "/v1/auth/forgot-password", bytes.NewReader(forgotBody))
 	forgotRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(forgotRec, forgotReq)
 	if forgotRec.Code != http.StatusOK {
-		t.Fatalf("POST /auth/forgot-password failed (%d): %s", forgotRec.Code, forgotRec.Body.String())
+		t.Fatalf("POST /v1/auth/forgot-password failed (%d): %s", forgotRec.Code, forgotRec.Body.String())
 	}
 	t.Log("✓ (5/28) POST /auth/forgot-password passed")
 
@@ -288,11 +288,11 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to retrieve reset token from PostgreSQL: %v", err)
 	}
-	resetGetReq := httptest.NewRequest(http.MethodGet, "/auth/reset?token="+resetToken, nil)
+	resetGetReq := httptest.NewRequest(http.MethodGet, "/v1/auth/reset?token="+resetToken, nil)
 	resetGetRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(resetGetRec, resetGetReq)
 	if resetGetRec.Code != http.StatusOK {
-		t.Fatalf("GET /auth/reset failed (%d): %s", resetGetRec.Code, resetGetRec.Body.String())
+		t.Fatalf("GET /v1/auth/reset failed (%d): %s", resetGetRec.Code, resetGetRec.Body.String())
 	}
 	t.Log("✓ (6/28) GET /auth/reset passed")
 
@@ -302,26 +302,26 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		"password":         "Password123!",
 		"confirm_password": "Password123!",
 	})
-	resetPostReq := httptest.NewRequest(http.MethodPost, "/auth/reset", bytes.NewReader(resetPostBody))
+	resetPostReq := httptest.NewRequest(http.MethodPost, "/v1/auth/reset", bytes.NewReader(resetPostBody))
 	resetPostRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(resetPostRec, resetPostReq)
 	if resetPostRec.Code != http.StatusOK {
-		t.Fatalf("POST /auth/reset failed (%d): %s", resetPostRec.Code, resetPostRec.Body.String())
+		t.Fatalf("POST /v1/auth/reset failed (%d): %s", resetPostRec.Code, resetPostRec.Body.String())
 	}
 	t.Log("✓ (7/28) POST /auth/reset passed")
 
 	// Route 8: GET /auth/logout
-	logoutReq := httptest.NewRequest(http.MethodGet, "/auth/logout", nil)
+	logoutReq := httptest.NewRequest(http.MethodGet, "/v1/auth/logout", nil)
 	logoutReq.Header.Set("Authorization", "Bearer "+token)
 	logoutRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(logoutRec, logoutReq)
 	if logoutRec.Code != http.StatusOK {
-		t.Fatalf("GET /auth/logout failed (%d): %s", logoutRec.Code, logoutRec.Body.String())
+		t.Fatalf("GET /v1/auth/logout failed (%d): %s", logoutRec.Code, logoutRec.Body.String())
 	}
 	t.Log("✓ (8/28) GET /auth/logout passed")
 
 	// Re-login after logout to get a fresh active JWT token
-	loginReq = httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(loginBody))
+	loginReq = httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(loginBody))
 	loginRec = httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(loginRec, loginReq)
 	json.NewDecoder(loginRec.Body).Decode(&loginResp)
@@ -332,12 +332,12 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	// ==========================================
 
 	// Route 9: GET /users/profile/me
-	profileReq := httptest.NewRequest(http.MethodGet, "/users/profile/me", nil)
+	profileReq := httptest.NewRequest(http.MethodGet, "/v1/users/profile/me", nil)
 	profileReq.Header.Set("Authorization", "Bearer "+token)
 	profileRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(profileRec, profileReq)
 	if profileRec.Code != http.StatusOK {
-		t.Fatalf("GET /users/profile/me failed (%d): %s", profileRec.Code, profileRec.Body.String())
+		t.Fatalf("GET /v1/users/profile/me failed (%d): %s", profileRec.Code, profileRec.Body.String())
 	}
 	t.Log("✓ (9/28) GET /users/profile/me passed")
 
@@ -348,12 +348,12 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	userETag := userProf.UpdatedAt.Format(time.RFC3339Nano)
 
 	// Route 10: GET /users/me/quota
-	quotaReq := httptest.NewRequest(http.MethodGet, "/users/me/quota", nil)
+	quotaReq := httptest.NewRequest(http.MethodGet, "/v1/users/me/quota", nil)
 	quotaReq.Header.Set("Authorization", "Bearer "+token)
 	quotaRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(quotaRec, quotaReq)
 	if quotaRec.Code != http.StatusOK {
-		t.Fatalf("GET /users/me/quota failed (%d): %s", quotaRec.Code, quotaRec.Body.String())
+		t.Fatalf("GET /v1/users/me/quota failed (%d): %s", quotaRec.Code, quotaRec.Body.String())
 	}
 	t.Log("✓ (10/28) GET /users/me/quota passed")
 
@@ -365,13 +365,13 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		Fullname: &newFName,
 		Email:    &aliceEmail,
 	})
-	updateProfReq := httptest.NewRequest(http.MethodPatch, "/users/profile/me", bytes.NewReader(updateProfBody))
+	updateProfReq := httptest.NewRequest(http.MethodPatch, "/v1/users/profile/me", bytes.NewReader(updateProfBody))
 	updateProfReq.Header.Set("Authorization", "Bearer "+token)
 	updateProfReq.Header.Set("If-Match", userETag)
 	updateProfRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(updateProfRec, updateProfReq)
 	if updateProfRec.Code != http.StatusOK {
-		t.Fatalf("PATCH /users/profile/me failed (%d): %s", updateProfRec.Code, updateProfRec.Body.String())
+		t.Fatalf("PATCH /v1/users/profile/me failed (%d): %s", updateProfRec.Code, updateProfRec.Body.String())
 	}
 	t.Log("✓ (11/28) PATCH /users/profile/me passed")
 
@@ -381,7 +381,7 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 
 	// Route 12: POST /uploads
 	uploadBody, _ := json.Marshal(map[string]string{"filename": "test_video.mp4"})
-	uploadReq := httptest.NewRequest(http.MethodPost, "/uploads", bytes.NewReader(uploadBody))
+	uploadReq := httptest.NewRequest(http.MethodPost, "/v1/uploads", bytes.NewReader(uploadBody))
 	uploadReq.Header.Set("Authorization", "Bearer "+token)
 	uploadRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(uploadRec, uploadReq)
@@ -409,32 +409,32 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	})
 
 	// Route 13: GET /uploads/{key}/status
-	upStatusReq := httptest.NewRequest(http.MethodGet, "/uploads/"+uploadResp.Key+"/status", nil)
+	upStatusReq := httptest.NewRequest(http.MethodGet, "/v1/uploads/"+uploadResp.Key+"/status", nil)
 	upStatusReq.Header.Set("Authorization", "Bearer "+token)
 	upStatusRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(upStatusRec, upStatusReq)
 	if upStatusRec.Code != http.StatusOK {
-		t.Fatalf("GET /uploads/{key}/status failed (%d): %s", upStatusRec.Code, upStatusRec.Body.String())
+		t.Fatalf("GET /v1/uploads/{key}/status failed (%d): %s", upStatusRec.Code, upStatusRec.Body.String())
 	}
 	t.Log("✓ (13/28) GET /uploads/{key}/status passed")
 
 	// Route 14: GET /uploads/{key}/stream
-	streamReq := httptest.NewRequest(http.MethodGet, "/uploads/"+uploadResp.Key+"/stream", nil)
+	streamReq := httptest.NewRequest(http.MethodGet, "/v1/uploads/"+uploadResp.Key+"/stream", nil)
 	streamReq.Header.Set("Authorization", "Bearer "+token)
 	streamRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(streamRec, streamReq)
 	if streamRec.Code != http.StatusOK {
-		t.Fatalf("GET /uploads/{key}/stream failed (%d): %s", streamRec.Code, streamRec.Body.String())
+		t.Fatalf("GET /v1/uploads/{key}/stream failed (%d): %s", streamRec.Code, streamRec.Body.String())
 	}
 	t.Log("✓ (14/28) GET /uploads/{key}/stream passed")
 
 	// Route 15: GET /uploads/last
-	lastVidReq := httptest.NewRequest(http.MethodGet, "/uploads/last", nil)
+	lastVidReq := httptest.NewRequest(http.MethodGet, "/v1/uploads/last", nil)
 	lastVidReq.Header.Set("Authorization", "Bearer "+token)
 	lastVidRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(lastVidRec, lastVidReq)
 	if lastVidRec.Code != http.StatusOK {
-		t.Fatalf("GET /uploads/last failed (%d): %s", lastVidRec.Code, lastVidRec.Body.String())
+		t.Fatalf("GET /v1/uploads/last failed (%d): %s", lastVidRec.Code, lastVidRec.Body.String())
 	}
 	t.Log("✓ (15/28) GET /uploads/last passed")
 
@@ -496,42 +496,42 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	// ==========================================
 
 	// Route 18: GET /gifs/me
-	getGifsReq := httptest.NewRequest(http.MethodGet, "/gifs/me", nil)
+	getGifsReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me", nil)
 	getGifsReq.Header.Set("Authorization", "Bearer "+token)
 	getGifsRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(getGifsRec, getGifsReq)
 	if getGifsRec.Code != http.StatusOK {
-		t.Fatalf("GET /gifs/me failed (%d): %s", getGifsRec.Code, getGifsRec.Body.String())
+		t.Fatalf("GET /v1/gifs/me failed (%d): %s", getGifsRec.Code, getGifsRec.Body.String())
 	}
 	t.Log("✓ (18/28) GET /gifs/me passed")
 
 	// Route 19: GET /gifs/me/{key}
-	getByKeyReq := httptest.NewRequest(http.MethodGet, "/gifs/me/"+generatedGifKey, nil)
+	getByKeyReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/"+generatedGifKey, nil)
 	getByKeyReq.Header.Set("Authorization", "Bearer "+token)
 	getByKeyRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(getByKeyRec, getByKeyReq)
 	if getByKeyRec.Code != http.StatusOK {
-		t.Fatalf("GET /gifs/me/{key} failed (%d): %s", getByKeyRec.Code, getByKeyRec.Body.String())
+		t.Fatalf("GET /v1/gifs/me/{key} failed (%d): %s", getByKeyRec.Code, getByKeyRec.Body.String())
 	}
 	t.Log("✓ (19/28) GET /gifs/me/{key} passed")
 
 	// Route 20: GET /gifs/me/recents
-	getRecentsReq := httptest.NewRequest(http.MethodGet, "/gifs/me/recents", nil)
+	getRecentsReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/recents", nil)
 	getRecentsReq.Header.Set("Authorization", "Bearer "+token)
 	getRecentsRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(getRecentsRec, getRecentsReq)
 	if getRecentsRec.Code != http.StatusOK {
-		t.Fatalf("GET /gifs/me/recents failed (%d): %s", getRecentsRec.Code, getRecentsRec.Body.String())
+		t.Fatalf("GET /v1/gifs/me/recents failed (%d): %s", getRecentsRec.Code, getRecentsRec.Body.String())
 	}
 	t.Log("✓ (20/28) GET /gifs/me/recents passed")
 
 	// Route 21: POST /gifs/me/recents/{key}/save
-	saveRecentReq := httptest.NewRequest(http.MethodPost, "/gifs/me/recents/"+generatedGifKey+"/save", nil)
+	saveRecentReq := httptest.NewRequest(http.MethodPost, "/v1/gifs/me/recents/"+generatedGifKey+"/save", nil)
 	saveRecentReq.Header.Set("Authorization", "Bearer "+token)
 	saveRecentRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(saveRecentRec, saveRecentReq)
 	if saveRecentRec.Code != http.StatusNoContent && saveRecentRec.Code != http.StatusOK {
-		t.Fatalf("POST /gifs/me/recents/{key}/save failed (%d): %s", saveRecentRec.Code, saveRecentRec.Body.String())
+		t.Fatalf("POST /v1/gifs/me/recents/{key}/save failed (%d): %s", saveRecentRec.Code, saveRecentRec.Body.String())
 	}
 	t.Log("✓ (21/28) POST /gifs/me/recents/{key}/save passed")
 
@@ -543,23 +543,23 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 	gifETag := fetchedGif.UpdatedAt.Format(time.RFC3339Nano)
 	newName := "renamed.gif"
 	updatePayload, _ := json.Marshal(media.GifUpdateRequest{Name: &newName})
-	updateGifReq := httptest.NewRequest(http.MethodPatch, "/gifs/me/"+generatedGifKey, bytes.NewReader(updatePayload))
+	updateGifReq := httptest.NewRequest(http.MethodPatch, "/v1/gifs/me/"+generatedGifKey, bytes.NewReader(updatePayload))
 	updateGifReq.Header.Set("Authorization", "Bearer "+token)
 	updateGifReq.Header.Set("If-Match", gifETag)
 	updateGifRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(updateGifRec, updateGifReq)
 	if updateGifRec.Code != http.StatusOK {
-		t.Fatalf("PATCH /gifs/me/{key} failed (%d): %s", updateGifRec.Code, updateGifRec.Body.String())
+		t.Fatalf("PATCH /v1/gifs/me/{key} failed (%d): %s", updateGifRec.Code, updateGifRec.Body.String())
 	}
 	t.Log("✓ (22/28) PATCH /gifs/me/{key} passed")
 
 	// Route 23: GET /gifs/me/{key}/download
-	downloadReq := httptest.NewRequest(http.MethodGet, "/gifs/me/"+generatedGifKey+"/download", nil)
+	downloadReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/"+generatedGifKey+"/download", nil)
 	downloadReq.Header.Set("Authorization", "Bearer "+token)
 	downloadRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(downloadRec, downloadReq)
 	if downloadRec.Code != http.StatusOK {
-		t.Fatalf("GET /gifs/me/{key}/download failed (%d): %s", downloadRec.Code, downloadRec.Body.String())
+		t.Fatalf("GET /v1/gifs/me/{key}/download failed (%d): %s", downloadRec.Code, downloadRec.Body.String())
 	}
 	t.Log("✓ (23/28) GET /gifs/me/{key}/download passed")
 
@@ -581,43 +581,43 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		"shared_with": bobEmail,
 		"expire_at":   time.Now().Add(24 * time.Hour),
 	})
-	shareReq := httptest.NewRequest(http.MethodPost, "/gifs/me/"+generatedGifKey+"/shares", bytes.NewReader(shareBody))
+	shareReq := httptest.NewRequest(http.MethodPost, "/v1/gifs/me/"+generatedGifKey+"/shares", bytes.NewReader(shareBody))
 	shareReq.Header.Set("Authorization", "Bearer "+token)
 	shareRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(shareRec, shareReq)
 	if shareRec.Code != http.StatusCreated {
-		t.Fatalf("POST /gifs/me/{key}/shares failed (%d): %s", shareRec.Code, shareRec.Body.String())
+		t.Fatalf("POST /v1/gifs/me/{key}/shares failed (%d): %s", shareRec.Code, shareRec.Body.String())
 	}
 	t.Log("✓ (24/28) POST /gifs/me/{key}/shares passed")
 
 	// Route 25: GET /gifs/me/shares
-	getSharesReq := httptest.NewRequest(http.MethodGet, "/gifs/me/shares", nil)
+	getSharesReq := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/shares", nil)
 	getSharesReq.Header.Set("Authorization", "Bearer "+token)
 	getSharesRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(getSharesRec, getSharesReq)
 	if getSharesRec.Code != http.StatusOK {
-		t.Fatalf("GET /gifs/me/shares failed (%d): %s", getSharesRec.Code, getSharesRec.Body.String())
+		t.Fatalf("GET /v1/gifs/me/shares failed (%d): %s", getSharesRec.Code, getSharesRec.Body.String())
 	}
 	t.Log("✓ (25/28) GET /gifs/me/shares passed")
 
 	// Route 26: DELETE /gifs/me/{key}/shares/{shareWithId}
 	bobUser, _ := authRepo.GetByEmail(context.Background(), bobEmail)
-	deleteShareReq := httptest.NewRequest(http.MethodDelete, "/gifs/me/"+generatedGifKey+"/shares/"+bobUser.Id.String(), nil)
+	deleteShareReq := httptest.NewRequest(http.MethodDelete, "/v1/gifs/me/"+generatedGifKey+"/shares/"+bobUser.Id.String(), nil)
 	deleteShareReq.Header.Set("Authorization", "Bearer "+token)
 	deleteShareRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(deleteShareRec, deleteShareReq)
 	if deleteShareRec.Code != http.StatusOK {
-		t.Fatalf("DELETE /gifs/me/{key}/shares/{shareWithId} failed (%d): %s", deleteShareRec.Code, deleteShareRec.Body.String())
+		t.Fatalf("DELETE /v1/gifs/me/{key}/shares/{shareWithId} failed (%d): %s", deleteShareRec.Code, deleteShareRec.Body.String())
 	}
 	t.Log("✓ (26/29) DELETE /gifs/me/{key}/shares/{shareWithId} passed")
 
 	// Route 27: DELETE /gifs/me/{key}
-	deleteGifReq := httptest.NewRequest(http.MethodDelete, "/gifs/me/"+generatedGifKey, nil)
+	deleteGifReq := httptest.NewRequest(http.MethodDelete, "/v1/gifs/me/"+generatedGifKey, nil)
 	deleteGifReq.Header.Set("Authorization", "Bearer "+token)
 	deleteGifRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(deleteGifRec, deleteGifReq)
 	if deleteGifRec.Code != http.StatusOK {
-		t.Fatalf("DELETE /gifs/me/{key} failed (%d): %s", deleteGifRec.Code, deleteGifRec.Body.String())
+		t.Fatalf("DELETE /v1/gifs/me/{key} failed (%d): %s", deleteGifRec.Code, deleteGifRec.Body.String())
 	}
 	t.Log("✓ (27/29) DELETE /gifs/me/{key} passed")
 
@@ -631,23 +631,23 @@ func TestRealInfrastructure_EndToEnd(t *testing.T) {
 		"password":         "NewSecretPass456!",
 		"confirm_password": "NewSecretPass456!",
 	})
-	changePassReq := httptest.NewRequest(http.MethodPatch, "/users/change-password", bytes.NewReader(changePassBody))
+	changePassReq := httptest.NewRequest(http.MethodPatch, "/v1/users/change-password", bytes.NewReader(changePassBody))
 	changePassReq.Header.Set("Authorization", "Bearer "+token)
 	changePassRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(changePassRec, changePassReq)
 	if changePassRec.Code != http.StatusOK {
-		t.Fatalf("PATCH /users/change-password failed (%d): %s", changePassRec.Code, changePassRec.Body.String())
+		t.Fatalf("PATCH /v1/users/change-password failed (%d): %s", changePassRec.Code, changePassRec.Body.String())
 	}
 	t.Log("✓ (28/29) PATCH /users/change-password passed")
 
 	// Route 29: DELETE /users/me
 	deleteUserBody, _ := json.Marshal(map[string]string{"password": "NewSecretPass456!"})
-	deleteUserReq := httptest.NewRequest(http.MethodDelete, "/users/me", bytes.NewReader(deleteUserBody))
+	deleteUserReq := httptest.NewRequest(http.MethodDelete, "/v1/users/me", bytes.NewReader(deleteUserBody))
 	deleteUserReq.Header.Set("Authorization", "Bearer "+token)
 	deleteUserRec := httptest.NewRecorder()
 	wrappedHandler.ServeHTTP(deleteUserRec, deleteUserReq)
 	if deleteUserRec.Code != http.StatusGone && deleteUserRec.Code != http.StatusOK {
-		t.Fatalf("DELETE /users/me failed (%d): %s", deleteUserRec.Code, deleteUserRec.Body.String())
+		t.Fatalf("DELETE /v1/users/me failed (%d): %s", deleteUserRec.Code, deleteUserRec.Body.String())
 	}
 	t.Log("✓ (29/29) DELETE /users/me passed")
 

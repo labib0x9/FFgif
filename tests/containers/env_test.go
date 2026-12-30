@@ -375,7 +375,7 @@ func uniqueEmail(prefix string) string {
 func (e *env) newUser(t *testing.T, prefix string) user {
 	t.Helper()
 	u := user{email: uniqueEmail(prefix), password: defaultPassword}
-	r := e.call(t, "POST", "/auth/signup", "", map[string]string{
+	r := e.call(t, "POST", "/v1/auth/signup", "", map[string]string{
 		"username": "u" + strings.ReplaceAll(uuid.NewString()[:12], "-", ""), "fullname": "Test " + prefix,
 		"email": u.email, "password": u.password, "confirm_password": u.password,
 	})
@@ -383,7 +383,7 @@ func (e *env) newUser(t *testing.T, prefix string) user {
 		t.Fatalf("signup %s: %s", u.email, r)
 	}
 	tok := e.emailToken(t, u.email, "signup")
-	if r := e.call(t, "GET", "/auth/verify?token="+tok, "", nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/auth/verify?token="+tok, "", nil); r.code != http.StatusOK {
 		t.Fatalf("verify %s: %s", u.email, r)
 	}
 	u.token, u.id = e.login(t, u.email, u.password)
@@ -392,7 +392,7 @@ func (e *env) newUser(t *testing.T, prefix string) user {
 
 func (e *env) login(t *testing.T, email, pw string) (token, id string) {
 	t.Helper()
-	r := e.call(t, "POST", "/auth/login", "", map[string]string{"email": email, "password": pw})
+	r := e.call(t, "POST", "/v1/auth/login", "", map[string]string{"email": email, "password": pw})
 	if r.code != http.StatusOK {
 		t.Fatalf("login %s: %s", email, r)
 	}

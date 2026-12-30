@@ -138,7 +138,7 @@ func TestSignup_QueueFailureStillReportsCreated(t *testing.T) {
 // EXPECTED TO FAIL: internal/account/auth_http.go:50 builds
 // the header as
 //
-//	w.Header().Set("Location", "/users/"+"res.Id")
+//	w.Header().Set("Location", "/v1/users/"+"res.Id")
 //
 // concatenating the literal string "res.Id" instead of the created user's id.
 // Every signup returns `Location: /users/res.Id`, which points at nothing.
@@ -153,7 +153,7 @@ func TestSignup_LocationHeaderPointsAtTheCreatedUser(t *testing.T) {
 	h.h.Signup(rec, post("/signup", `{"username":"alice99","fullname":"Alice A","email":"a@example.com","password":"s3cret!pass","confirm_password":"s3cret!pass"}`))
 
 	loc := rec.Header().Get("Location")
-	if loc == "/users/res.Id" {
+	if loc == "/v1/users/res.Id" {
 		t.Errorf(`Location = %q — the handler concatenates the literal string "res.Id" `+
 			`instead of interpolating the new user's identifier`, loc)
 	}

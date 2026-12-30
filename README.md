@@ -59,7 +59,7 @@
 
 ### Sharing
 - **Targeted User-to-User Sharing**: Share GIFs with specific registered users with configurable expiration timestamps.
-- **Public Share Links (`/s/{token}`)**: Generate shareable, tokenized public links for users outside the platform with download permissions.
+- **Public Share Links (`/v1/s/{token}`)**: Generate shareable, tokenized public links for users outside the platform with download permissions.
 - **Instant Revocation**: Owners can revoke shared access at any time without affecting the underlying asset.
 
 ### Friends
@@ -149,14 +149,14 @@ sequenceDiagram
     participant FFProbe as ffprobe
     participant FFmpeg as ffmpeg
 
-    Client->>API: POST /uploads
+    Client->>API: POST /v1/uploads
     API->>Redis: Set status = uploading
     API->>Client: Presigned PUT URL + Object Key
 
     Client->>MinIO: Upload video directly via Presigned URL
 
     loop Poll upload status
-        Client->>API: GET /uploads/{key}/status
+        Client->>API: GET /v1/uploads/{key}/status
         API->>Redis: Read status
         Redis-->>API: uploading / processing / ready / failed
         API-->>Client: Current upload status
@@ -197,14 +197,14 @@ sequenceDiagram
     participant MinIO
     participant PG as PostgreSQL
 
-    Client->>API: POST /jobs
+    Client->>API: POST /v1/jobs
     API->>Redis: Set job status = queued
     API->>PG: Create job record
     API->>RabbitMQ: Publish video conversion message
     API-->>Client: 202 Accepted + Job ID
 
     loop Poll conversion progress
-        Client->>API: GET /jobs/{jobId}/status
+        Client->>API: GET /v1/jobs/{jobId}/status
         API->>Redis: Read job status
         Redis-->>API: queued / processing / completed / failed
         API-->>Client: Current progress and GIF URL
@@ -271,7 +271,7 @@ sequenceDiagram
 │   │                               #   store_postgres.go, tests, mocks/
 │   ├── worker/                     → RabbitMQ consumers (conversion, preprocessing, email)
 │   ├── server/                     → HTTP server: middleware chain, routes, timeouts
-│   ├── health/                     → /health and JSON 404s for unknown paths
+│   ├── health/                     → /v1/health and JSON 404s for unknown paths
 │   ├── httpx/                      → Middleware (auth, CORS, rate limit, logging) & JSON helpers
 │   ├── security/                   → jwt, password (pepper + bcrypt), token (random tokens & ids)
 │   ├── apperr/                     → Errors shared by several features
@@ -374,7 +374,7 @@ docker compose up -d --build
 docker compose up
 ```
 
-`GET /health` reports database, cache, queue and storage, and answers 503 if any is down.
+`GET /v1/health` reports database, cache, queue and storage, and answers 503 if any is down.
 
 ### Docker services
 
@@ -464,54 +464,54 @@ Base URL: `http://localhost:8080`
 
 | Endpoint | Method | Role | Description |
 |---|---|---|---|
-| `/auth/signup` | `POST` | Public | Registers new user and queues email verification token |
-| `/auth/login` | `POST` | Public | Authenticates credentials and returns JWT access token |
-| `/auth/logout` | `POST` | Authenticated | Logs out user and blocklists JWT token in Redis |
-| `/auth/verify` | `GET` | Public | Verifies user email address via token query parameter (`?token=`) |
-| `/auth/verify/resend` | `POST` | Public | Resends account verification email |
-| `/auth/forgot-password` | `POST` | Public | Triggers password reset email with secure token |
-| `/auth/reset` | `GET` | Public | Validates password reset token (`?token=`) |
-| `/auth/reset` | `POST` | Public | Sets new account password with verified reset token |
-| `/users/me/profile` | `GET` | Authenticated | Retrieves current authenticated user profile |
-| `/users/me/profile` | `PATCH` | Authenticated | Updates user profile details (fullname, avatar) |
-| `/users/:userId/profile` | `GET` | Authenticated | Retrieves public profile information of another user |
-| `/users/me/quota` | `GET` | Authenticated | Returns current conversion quotas and tier limits |
-| `/users/me/change-password`| `PATCH` | Authenticated | Updates password using old and new credentials |
-| `/users/me` | `DELETE` | Authenticated | Permanently deletes user account and all stored media |
-| `/friends` | `GET` | Authenticated | Lists all accepted friends for the user |
-| `/friends/requests` | `POST` | Authenticated | Sends a new friend request to target user |
-| `/friends/requests` | `GET` | Authenticated | Lists pending incoming friend requests |
-| `/friends/requests/:id` | `PATCH` | Authenticated | Accepts an incoming friend request |
-| `/friends/requests/:id` | `DELETE` | Authenticated | Rejects or cancels a friend request |
-| `/friends/:id` | `DELETE` | Authenticated | Removes a user from friend list |
-| `/uploads` | `POST` | Authenticated | Generates presigned MinIO PUT URL for direct video upload |
-| `/uploads/:key/status` | `GET` | Authenticated | Polls upload validation, duration, and thumbnail status |
-| `/uploads/:key/stream` | `GET` | Authenticated | Returns presigned stream URL for raw video preview |
-| `/uploads/last` | `GET` | Authenticated | Retrieves metadata of the user's most recent video upload |
-| `/jobs` | `POST` | Authenticated | Enqueues async FFmpeg video-to-GIF conversion job |
-| `/jobs/:jobId/status` | `GET` | Authenticated | Polls conversion job status (`pending`, `processing`, `completed`) |
-| `/gifs/me` | `GET` | Authenticated | Lists all permanent GIFs owned by authenticated user |
-| `/gifs/me/recents` | `GET` | Authenticated | Lists recently converted temporary GIFs |
-| `/gifs/me/recents/:key/save` | `POST` | Authenticated | Persists a temporary recent GIF to permanent storage |
-| `/gifs/user/:userId` | `GET` | Authenticated | Lists public GIFs belonging to a specific user |
-| `/gifs/me/:key` | `GET` | Authenticated | Retrieves metadata and properties of a specific GIF |
-| `/gifs/me/:key` | `PATCH` | Authenticated | Updates GIF metadata or visibility (`public`/`private`) |
-| `/gifs/me/:key` | `DELETE` | Authenticated | Deletes a GIF and purges associated MinIO files |
-| `/gifs/me/:key/download` | `GET` | Authenticated | Generates a time-limited presigned download URL |
-| `/gifs/me/:key/thumbnail` | `GET` | Authenticated | Generates a presigned URL for GIF thumbnail preview |
-| `/gifs/me/:key/shares` | `POST` | Authenticated | Shares a GIF with a specific registered user with expiry |
-| `/gifs/me/shares` | `GET` | Authenticated | Lists all GIFs shared by or shared with the authenticated user |
-| `/gifs/me/:key/shares/:shareWithId` | `DELETE` | Authenticated | Revokes shared access for a specific user |
-| `/s` | `POST` | Authenticated | Creates a public token-based share link |
-| `/s/:token` | `GET` | Public | Views public shared GIF metadata via token |
-| `/s/:token/download` | `GET` | Public | Downloads public shared GIF via token |
-| `/health` | `GET` | Public | Liveness / readiness health check endpoint |
+| `/v1/auth/signup` | `POST` | Public | Registers new user and queues email verification token |
+| `/v1/auth/login` | `POST` | Public | Authenticates credentials and returns JWT access token |
+| `/v1/auth/logout` | `POST` | Authenticated | Logs out user and blocklists JWT token in Redis |
+| `/v1/auth/verify` | `GET` | Public | Verifies user email address via token query parameter (`?token=`) |
+| `/v1/auth/verify/resend` | `POST` | Public | Resends account verification email |
+| `/v1/auth/forgot-password` | `POST` | Public | Triggers password reset email with secure token |
+| `/v1/auth/reset` | `GET` | Public | Validates password reset token (`?token=`) |
+| `/v1/auth/reset` | `POST` | Public | Sets new account password with verified reset token |
+| `/v1/users/me/profile` | `GET` | Authenticated | Retrieves current authenticated user profile |
+| `/v1/users/me/profile` | `PATCH` | Authenticated | Updates user profile details (fullname, avatar) |
+| `/v1/users/:userId/profile` | `GET` | Authenticated | Retrieves public profile information of another user |
+| `/v1/users/me/quota` | `GET` | Authenticated | Returns current conversion quotas and tier limits |
+| `/v1/users/me/change-password`| `PATCH` | Authenticated | Updates password using old and new credentials |
+| `/v1/users/me` | `DELETE` | Authenticated | Permanently deletes user account and all stored media |
+| `/v1/friends` | `GET` | Authenticated | Lists all accepted friends for the user |
+| `/v1/friends/requests` | `POST` | Authenticated | Sends a new friend request to target user |
+| `/v1/friends/requests` | `GET` | Authenticated | Lists pending incoming friend requests |
+| `/v1/friends/requests/:id` | `PATCH` | Authenticated | Accepts an incoming friend request |
+| `/v1/friends/requests/:id` | `DELETE` | Authenticated | Rejects or cancels a friend request |
+| `/v1/friends/:id` | `DELETE` | Authenticated | Removes a user from friend list |
+| `/v1/uploads` | `POST` | Authenticated | Generates presigned MinIO PUT URL for direct video upload |
+| `/v1/uploads/:key/status` | `GET` | Authenticated | Polls upload validation, duration, and thumbnail status |
+| `/v1/uploads/:key/stream` | `GET` | Authenticated | Returns presigned stream URL for raw video preview |
+| `/v1/uploads/last` | `GET` | Authenticated | Retrieves metadata of the user's most recent video upload |
+| `/v1/jobs` | `POST` | Authenticated | Enqueues async FFmpeg video-to-GIF conversion job |
+| `/v1/jobs/:jobId/status` | `GET` | Authenticated | Polls conversion job status (`pending`, `processing`, `completed`) |
+| `/v1/gifs/me` | `GET` | Authenticated | Lists all permanent GIFs owned by authenticated user |
+| `/v1/gifs/me/recents` | `GET` | Authenticated | Lists recently converted temporary GIFs |
+| `/v1/gifs/me/recents/:key/save` | `POST` | Authenticated | Persists a temporary recent GIF to permanent storage |
+| `/v1/gifs/user/:userId` | `GET` | Authenticated | Lists public GIFs belonging to a specific user |
+| `/v1/gifs/me/:key` | `GET` | Authenticated | Retrieves metadata and properties of a specific GIF |
+| `/v1/gifs/me/:key` | `PATCH` | Authenticated | Updates GIF metadata or visibility (`public`/`private`) |
+| `/v1/gifs/me/:key` | `DELETE` | Authenticated | Deletes a GIF and purges associated MinIO files |
+| `/v1/gifs/me/:key/download` | `GET` | Authenticated | Generates a time-limited presigned download URL |
+| `/v1/gifs/me/:key/thumbnail` | `GET` | Authenticated | Generates a presigned URL for GIF thumbnail preview |
+| `/v1/gifs/me/:key/shares` | `POST` | Authenticated | Shares a GIF with a specific registered user with expiry |
+| `/v1/gifs/me/shares` | `GET` | Authenticated | Lists all GIFs shared by or shared with the authenticated user |
+| `/v1/gifs/me/:key/shares/:shareWithId` | `DELETE` | Authenticated | Revokes shared access for a specific user |
+| `/v1/s` | `POST` | Authenticated | Creates a public token-based share link |
+| `/v1/s/:token` | `GET` | Public | Views public shared GIF metadata via token |
+| `/v1/s/:token/download` | `GET` | Public | Downloads public shared GIF via token |
+| `/v1/health` | `GET` | Public | Liveness / readiness health check endpoint |
 
 ---
 
 ## Known Limitations
 
-- **Pagination**: List endpoints (`/gifs/me`, `/gifs/me/shares`) currently return unpaginated datasets.
+- **Pagination**: List endpoints (`/v1/gifs/me`, `/v1/gifs/me/shares`) currently return unpaginated datasets.
 - **Ephemeral GIF Retention**: Unpersisted (`persist = false`) GIFs do not yet have an automated MinIO lifecycle eviction rule after 24 hours.
 - **Download and Preview endpoint**: download endpoint calling on preview, which increases download count on preview, currently diabled, but preview also needed to disable.
 - **No cleaup expired data**: Database lacks to clean up expiry rows.

@@ -86,9 +86,9 @@ Naming: unit edge cases start with `TestEdge_`, container tests start with `Test
 **Authorization / privacy**
 - Convert any user's video: the ownership check is skipped for keys without `:` (`Convert_CannotConvertAnotherUsersVideo`, `TC_Convert_…`).
 - Stream any key (`Stream_ForeignKeyIsRefused`, `TC_Stream_…`).
-- `/gifs/user/{id}` returns private GIFs (`GetGifsByUserID_OnlyRequestsPublicGifs`, `TC_Gallery_…`).
-- **New:** `/users/{id}/profile` returns any user's email (`GetProfileByID_DoesNotLeakAnotherUsersEmail`, `TC_Profile_…`).
-- **New:** the unauthenticated `/s/{token}` response exposes internal storage keys that other endpoints accept (`GetByToken_DoesNotExposeInternalStorageKeys`).
+- `/v1/gifs/user/{id}` returns private GIFs (`GetGifsByUserID_OnlyRequestsPublicGifs`, `TC_Gallery_…`).
+- **New:** `/v1/users/{id}/profile` returns any user's email (`GetProfileByID_DoesNotLeakAnotherUsersEmail`, `TC_Profile_…`).
+- **New:** the unauthenticated `/v1/s/{token}` response exposes internal storage keys that other endpoints accept (`GetByToken_DoesNotExposeInternalStorageKeys`).
 - Friends: the requester can "reject" their own request, a stranger's remove returns success, and a blocked relationship can be accepted (`Reject_*`, `Remove_*`, `Accept_Blocked…`).
 
 **Security**
@@ -98,7 +98,7 @@ Naming: unit edge cases start with `TestEdge_`, container tests start with `Test
 - **New:** a JWT without `exp`, with a foreign `iss` or with no `sub` is accepted. A token without `exp` then makes `Logout` **panic** with a nil dereference.
 - Sessions survive a password change (`TC_ChangePassword_RevokesExistingSessions`).
 - Request IDs from the client are logged verbatim, which allows log injection.
-- No body limit on `/jobs` and `/uploads` (a 5 MB body is accepted). No size ceiling on presigned PUT.
+- No body limit on `/v1/jobs` and `/v1/uploads` (a 5 MB body is accepted). No size ceiling on presigned PUT.
 
 **Data consistency**
 - Quota: a read error means no limit, `gif_limit = 0` means no limit, queued jobs are not reserved, 20 concurrent requests all pass with 3 slots left, over-quota at completion only logs a warning, and byte usage is always +0.
@@ -125,7 +125,7 @@ Naming: unit edge cases start with `TestEdge_`, container tests start with `Test
 - 8 concurrent signups for one email → exactly one 201 and seven 409.
 - Email case-insensitivity at the DB level.
 - Account deletion removes MinIO objects.
-- `/health` reports dependencies.
+- `/v1/health` reports dependencies.
 - Full friend lifecycle over HTTP.
 - CORS for allowed and disallowed origins.
 - Expired or deleted share links return 404, and non-owners cannot create share links.

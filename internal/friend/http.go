@@ -26,7 +26,7 @@ func NewHandler(srv Service, middlewares *httpx.Middlewares, validate *validator
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	mux.Handle(
-		"POST /friends/requests",
+		"POST /v1/friends/requests",
 		manager.With(
 			http.HandlerFunc(h.SendRequest),
 			h.middlewares.Auth,
@@ -34,7 +34,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	)
 
 	mux.Handle(
-		"GET /friends/requests",
+		"GET /v1/friends/requests",
 		manager.With(
 			http.HandlerFunc(h.ListPendingIncoming),
 			h.middlewares.Auth,
@@ -42,7 +42,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	)
 
 	mux.Handle(
-		"PATCH /friends/requests/{id}",
+		"PATCH /v1/friends/requests/{id}",
 		manager.With(
 			http.HandlerFunc(h.Accept),
 			h.middlewares.Auth,
@@ -50,7 +50,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	)
 
 	mux.Handle(
-		"DELETE /friends/requests/{id}",
+		"DELETE /v1/friends/requests/{id}",
 		manager.With(
 			http.HandlerFunc(h.Reject),
 			h.middlewares.Auth,
@@ -58,7 +58,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	)
 
 	mux.Handle(
-		"GET /friends",
+		"GET /v1/friends",
 		manager.With(
 			http.HandlerFunc(h.ListFriends),
 			h.middlewares.Auth,
@@ -66,7 +66,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	)
 
 	mux.Handle(
-		"DELETE /friends/{id}",
+		"DELETE /v1/friends/{id}",
 		manager.With(
 			http.HandlerFunc(h.Remove),
 			h.middlewares.Auth,

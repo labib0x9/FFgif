@@ -32,7 +32,7 @@ func TestEdge_CreateByToken_InvalidExpiryIs422(t *testing.T) {
 	h.svc.EXPECT().CreateByToken(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return("", share.ErrInvalidExpiry).AnyTimes()
 	body := `{"gif_key":"g","email":"f@example.com","expire_at":"` + future() + `"}`
-	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/s", body, true))
+	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/v1/s", body, true))
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("status %d, want 422", w.Code)
 	}
@@ -44,7 +44,7 @@ func TestEdge_CreateByToken_PastExpiryIsRejectedAtTheEdge(t *testing.T) {
 	h.svc.EXPECT().CreateByToken(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		DoAndReturn(func(any, any, any, any, any) (string, error) { called = true; return "", share.ErrInvalidExpiry }).AnyTimes()
 	past := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
-	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/s", `{"gif_key":"g","email":"f@example.com","expire_at":"`+past+`"}`, true))
+	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/v1/s", `{"gif_key":"g","email":"f@example.com","expire_at":"`+past+`"}`, true))
 	if w.Code != http.StatusUnprocessableEntity || called {
 		t.Errorf("status %d, service called = %v; want 422 without calling the service", w.Code, called)
 	}
@@ -56,7 +56,7 @@ func TestEdge_HTTP_CreateByToken_EmailFailureStillReturnsTheLink(t *testing.T) {
 	h := newShareHarness(t)
 	h.svc.EXPECT().CreateByToken(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return("raw-token", apperr.ErrMessageQueueFailed).AnyTimes()
-	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/s", `{"gif_key":"g","email":"f@example.com","expire_at":"`+future()+`"}`, true))
+	w := run(h.h.CreateByToken, req(t, http.MethodPost, "/v1/s", `{"gif_key":"g","email":"f@example.com","expire_at":"`+future()+`"}`, true))
 	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), "raw-token") {
 		t.Errorf("status %d body %s; want 201 with the token", w.Code, w.Body.String())
 	}
@@ -66,7 +66,7 @@ func TestEdge_Create_UnknownRecipientIs404(t *testing.T) {
 	h := newShareHarness(t)
 	h.svc.EXPECT().Create(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(errors.Join(account.ErrUserNotFound)).AnyTimes()
-	r := req(t, http.MethodPost, "/gifs/me/g/shares", `{"shared_with":"nobody@example.com","expire_at":"`+future()+`"}`, true)
+	r := req(t, http.MethodPost, "/v1/gifs/me/g/shares", `{"shared_with":"nobody@example.com","expire_at":"`+future()+`"}`, true)
 	r.SetPathValue("key", "g")
 	w := run(h.h.Create, r)
 	if w.Code != http.StatusNotFound {
@@ -78,7 +78,7 @@ func TestEdge_Create_UnknownRecipientIs404(t *testing.T) {
 func TestEdge_GetByToken_ResponseIsPrivateAndNotCached(t *testing.T) {
 	h := newShareHarness(t)
 	h.svc.EXPECT().GetByToken(gomock.Any(), gomock.Any()).Return(share.GifTokenResponse{GifKey: "g"}, nil).AnyTimes()
-	r := req(t, http.MethodGet, "/s/tok", "", false)
+	r := req(t, http.MethodGet, "/v1/s/tok", "", false)
 	r.SetPathValue("token", "tok")
 	w := run(h.h.GetByToken, r)
 	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
@@ -95,7 +95,7 @@ func TestEdge_GetByToken_DoesNotExposeInternalStorageKeys(t *testing.T) {
 	h := newShareHarness(t)
 	h.svc.EXPECT().GetByToken(gomock.Any(), gomock.Any()).
 		Return(share.GifTokenResponse{GifKey: "abc_output.gif", Url: "abc_output.gif", ThumbnailUrl: "thumpnail_x.jpg"}, nil).AnyTimes()
-	r := req(t, http.MethodGet, "/s/tok", "", false)
+	r := req(t, http.MethodGet, "/v1/s/tok", "", false)
 	r.SetPathValue("token", "tok")
 	w := run(h.h.GetByToken, r)
 	for _, k := range []string{"abc_output.gif", "thumpnail_x.jpg"} {

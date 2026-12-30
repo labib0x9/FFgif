@@ -36,7 +36,7 @@ func NewUserHandler(
 
 func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	mux.Handle(
-		"GET /users/me/profile",
+		"GET /v1/users/me/profile",
 		manager.With(
 			http.HandlerFunc(h.GetProfile),
 			h.middlewares.Auth,
@@ -44,7 +44,7 @@ func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager)
 	)
 
 	mux.Handle(
-		"GET /users/{userId}/profile",
+		"GET /v1/users/{userId}/profile",
 		manager.With(
 			http.HandlerFunc(h.GetProfileByID),
 			h.middlewares.Auth,
@@ -52,7 +52,7 @@ func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager)
 	)
 
 	mux.Handle(
-		"GET /users/me/quota",
+		"GET /v1/users/me/quota",
 		manager.With(
 			http.HandlerFunc(h.GetQuota),
 			h.middlewares.Auth,
@@ -60,7 +60,7 @@ func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager)
 	)
 
 	mux.Handle(
-		"PATCH /users/me/profile",
+		"PATCH /v1/users/me/profile",
 		manager.With(
 			http.HandlerFunc(h.UpdateProfile),
 			h.middlewares.Auth,
@@ -68,7 +68,7 @@ func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager)
 	)
 
 	mux.Handle(
-		"PATCH /users/me/change-password",
+		"PATCH /v1/users/me/change-password",
 		manager.With(
 			http.HandlerFunc(h.ChangePassword),
 			h.middlewares.Auth,
@@ -76,7 +76,7 @@ func (h *UserHandler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager)
 	)
 
 	mux.Handle(
-		"DELETE /users/me",
+		"DELETE /v1/users/me",
 		manager.With(
 			http.HandlerFunc(h.DeleteUser),
 			h.middlewares.Auth,

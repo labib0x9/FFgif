@@ -87,7 +87,7 @@ func TestTC_Schema_HotLookupsAreIndexed(t *testing.T) {
 func TestTC_Signup_HappyPathThroughEmailVerification(t *testing.T) {
 	e := setup(t)
 	u := e.newUser(t, "happy")
-	if r := e.call(t, "GET", "/users/me/profile", u.token, nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/users/me/profile", u.token, nil); r.code != http.StatusOK {
 		t.Errorf("profile after signup/verify/login: %s", r)
 	}
 }
@@ -102,7 +102,7 @@ func TestTC_Signup_ConcurrentDuplicateEmailsGiveOneCreatedRestConflict(t *testin
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Go(func() {
-			r := e.call(t, "POST", "/auth/signup", "", map[string]string{
+			r := e.call(t, "POST", "/v1/auth/signup", "", map[string]string{
 				"username": fmt.Sprintf("race%d%s", i, uuid.NewString()[:6]), "fullname": "Race User",
 				"email": email, "password": defaultPassword, "confirm_password": defaultPassword,
 			})
@@ -125,10 +125,10 @@ func TestTC_Signup_EmailIsCaseInsensitive(t *testing.T) {
 	body := func(em, un string) map[string]string {
 		return map[string]string{"username": un, "fullname": "Case User", "email": em, "password": defaultPassword, "confirm_password": defaultPassword}
 	}
-	if r := e.call(t, "POST", "/auth/signup", "", body(upper, "case"+uuid.NewString()[:6])); r.code != http.StatusCreated {
+	if r := e.call(t, "POST", "/v1/auth/signup", "", body(upper, "case"+uuid.NewString()[:6])); r.code != http.StatusCreated {
 		t.Fatalf("first signup: %s", r)
 	}
-	if r := e.call(t, "POST", "/auth/signup", "", body(base, "case"+uuid.NewString()[:6])); r.code != http.StatusConflict {
+	if r := e.call(t, "POST", "/v1/auth/signup", "", body(base, "case"+uuid.NewString()[:6])); r.code != http.StatusConflict {
 		t.Errorf("same address in different case: %s, want 409", r)
 	}
 }
@@ -138,7 +138,7 @@ func TestTC_Signup_LongestAllowedPasswordWorksEndToEnd(t *testing.T) {
 	e := setup(t)
 	pw := strings.Repeat("L", 69) + "!"
 	email := uniqueEmail("longpw")
-	r := e.call(t, "POST", "/auth/signup", "", map[string]string{
+	r := e.call(t, "POST", "/v1/auth/signup", "", map[string]string{
 		"username": "long" + uuid.NewString()[:6], "fullname": "Long Password",
 		"email": email, "password": pw, "confirm_password": pw,
 	})
@@ -152,12 +152,12 @@ func TestTC_Signup_LongestAllowedPasswordWorksEndToEnd(t *testing.T) {
 func TestTC_Login_UnverifiedWithWrongPasswordLooksLikeAnyWrongPassword(t *testing.T) {
 	e := setup(t)
 	email := uniqueEmail("unverified")
-	e.call(t, "POST", "/auth/signup", "", map[string]string{
+	e.call(t, "POST", "/v1/auth/signup", "", map[string]string{
 		"username": "unv" + uuid.NewString()[:6], "fullname": "Not Verified",
 		"email": email, "password": defaultPassword, "confirm_password": defaultPassword,
 	})
-	wrong := e.call(t, "POST", "/auth/login", "", map[string]string{"email": email, "password": "Wrong!pass1"})
-	ghost := e.call(t, "POST", "/auth/login", "", map[string]string{"email": uniqueEmail("ghost"), "password": "Wrong!pass1"})
+	wrong := e.call(t, "POST", "/v1/auth/login", "", map[string]string{"email": email, "password": "Wrong!pass1"})
+	ghost := e.call(t, "POST", "/v1/auth/login", "", map[string]string{"email": uniqueEmail("ghost"), "password": "Wrong!pass1"})
 	if wrong.code != ghost.code {
 		t.Errorf("unverified+wrong password = %d, unknown address = %d: responses differ", wrong.code, ghost.code)
 	}
@@ -166,15 +166,15 @@ func TestTC_Login_UnverifiedWithWrongPasswordLooksLikeAnyWrongPassword(t *testin
 func TestTC_Verify_TokenIsSingleUse(t *testing.T) {
 	e := setup(t)
 	email := uniqueEmail("once")
-	e.call(t, "POST", "/auth/signup", "", map[string]string{
+	e.call(t, "POST", "/v1/auth/signup", "", map[string]string{
 		"username": "once" + uuid.NewString()[:6], "fullname": "Once Only",
 		"email": email, "password": defaultPassword, "confirm_password": defaultPassword,
 	})
 	tok := e.emailToken(t, email, "signup")
-	if r := e.call(t, "GET", "/auth/verify?token="+tok, "", nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/auth/verify?token="+tok, "", nil); r.code != http.StatusOK {
 		t.Fatalf("first verify: %s", r)
 	}
-	if r := e.call(t, "GET", "/auth/verify?token="+tok, "", nil); r.code != http.StatusGone {
+	if r := e.call(t, "GET", "/v1/auth/verify?token="+tok, "", nil); r.code != http.StatusGone {
 		t.Errorf("second use of a verification token: %s, want 410", r)
 	}
 }
@@ -182,10 +182,10 @@ func TestTC_Verify_TokenIsSingleUse(t *testing.T) {
 func TestTC_Logout_TokenIsRevokedImmediately(t *testing.T) {
 	e := setup(t)
 	u := e.newUser(t, "logout")
-	if r := e.call(t, "POST", "/auth/logout", u.token, nil); r.code >= 300 {
+	if r := e.call(t, "POST", "/v1/auth/logout", u.token, nil); r.code >= 300 {
 		t.Fatalf("logout: %s", r)
 	}
-	if r := e.call(t, "GET", "/users/me/profile", u.token, nil); r.code != http.StatusUnauthorized {
+	if r := e.call(t, "GET", "/v1/users/me/profile", u.token, nil); r.code != http.StatusUnauthorized {
 		t.Errorf("token still accepted after logout: %s", r)
 	}
 }
@@ -199,26 +199,26 @@ func TestTC_PasswordReset_FullFlow(t *testing.T) {
 	e := setup(t)
 	u := e.newUser(t, "reset")
 
-	if r := e.call(t, "POST", "/auth/forgot-password", "", map[string]string{"email": u.email}); r.code != http.StatusAccepted {
+	if r := e.call(t, "POST", "/v1/auth/forgot-password", "", map[string]string{"email": u.email}); r.code != http.StatusAccepted {
 		t.Fatalf("forgot-password: %s", r)
 	}
 	tok := e.emailToken(t, u.email, "forgot-password")
 
-	if r := e.call(t, "GET", "/auth/reset?token="+tok, "", nil); r.code != http.StatusOK {
-		t.Errorf("GET /auth/reset with the emailed token: %s, want 200", r)
+	if r := e.call(t, "GET", "/v1/auth/reset?token="+tok, "", nil); r.code != http.StatusOK {
+		t.Errorf("GET /v1/auth/reset with the emailed token: %s, want 200", r)
 	}
 	newPw := "N3w-Passw0rd!"
-	r := e.call(t, "POST", "/auth/reset", "", map[string]string{"token": tok, "password": newPw, "confirm_password": newPw})
+	r := e.call(t, "POST", "/v1/auth/reset", "", map[string]string{"token": tok, "password": newPw, "confirm_password": newPw})
 	if r.code != http.StatusOK {
-		t.Fatalf("POST /auth/reset with the emailed token: %s, want 200", r)
+		t.Fatalf("POST /v1/auth/reset with the emailed token: %s, want 200", r)
 	}
-	if r := e.call(t, "POST", "/auth/login", "", map[string]string{"email": u.email, "password": newPw}); r.code != http.StatusOK {
+	if r := e.call(t, "POST", "/v1/auth/login", "", map[string]string{"email": u.email, "password": newPw}); r.code != http.StatusOK {
 		t.Errorf("login with the new password: %s", r)
 	}
-	if r := e.call(t, "POST", "/auth/login", "", map[string]string{"email": u.email, "password": u.password}); r.code != http.StatusUnauthorized {
+	if r := e.call(t, "POST", "/v1/auth/login", "", map[string]string{"email": u.email, "password": u.password}); r.code != http.StatusUnauthorized {
 		t.Errorf("old password still works: %s", r)
 	}
-	if r := e.call(t, "POST", "/auth/reset", "", map[string]string{"token": tok, "password": "An0ther-pass!", "confirm_password": "An0ther-pass!"}); r.code != http.StatusGone {
+	if r := e.call(t, "POST", "/v1/auth/reset", "", map[string]string{"token": tok, "password": "An0ther-pass!", "confirm_password": "An0ther-pass!"}); r.code != http.StatusGone {
 		t.Errorf("reset token reused: %s, want 410", r)
 	}
 }
@@ -229,13 +229,13 @@ func TestTC_ChangePassword_RevokesExistingSessions(t *testing.T) {
 	e := setup(t)
 	u := e.newUser(t, "chpw")
 	newPw := "Chang3d-pass!"
-	r := e.call(t, "PATCH", "/users/me/change-password", u.token, map[string]string{
+	r := e.call(t, "PATCH", "/v1/users/me/change-password", u.token, map[string]string{
 		"current_password": u.password, "password": newPw, "confirm_password": newPw,
 	})
 	if r.code >= 300 {
 		t.Fatalf("change-password: %s", r)
 	}
-	if r := e.call(t, "GET", "/users/me/profile", u.token, nil); r.code != http.StatusUnauthorized {
+	if r := e.call(t, "GET", "/v1/users/me/profile", u.token, nil); r.code != http.StatusUnauthorized {
 		t.Errorf("pre-change token still accepted: %s", r)
 	}
 }
@@ -251,7 +251,7 @@ func TestTC_ShareLink_FullFlow(t *testing.T) {
 	key := e.seedGif(t, alice.id, false, true)
 	recipient := uniqueEmail("recipient")
 
-	r := e.call(t, "POST", "/s", alice.token, map[string]string{
+	r := e.call(t, "POST", "/v1/s", alice.token, map[string]string{
 		"gif_key": key, "email": recipient, "expire_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 	})
 	if r.code != http.StatusCreated {
@@ -262,10 +262,10 @@ func TestTC_ShareLink_FullFlow(t *testing.T) {
 		t.Errorf("emailed token %q differs from returned token %q", mailed, tok)
 	}
 
-	if r := e.call(t, "GET", "/s/"+tok, "", nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/s/"+tok, "", nil); r.code != http.StatusOK {
 		t.Errorf("open share link: %s, want 200", r)
 	}
-	if r := e.call(t, "GET", "/s/"+tok+"/download", "", nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/s/"+tok+"/download", "", nil); r.code != http.StatusOK {
 		t.Errorf("download via share link: %s, want 200", r)
 	}
 }
@@ -276,14 +276,14 @@ func TestTC_ShareLink_StoredValueIsNotABearerToken(t *testing.T) {
 	e := setup(t)
 	alice := e.newUser(t, "sharer2")
 	key := e.seedGif(t, alice.id, false, false)
-	e.call(t, "POST", "/s", alice.token, map[string]string{
+	e.call(t, "POST", "/v1/s", alice.token, map[string]string{
 		"gif_key": key, "email": uniqueEmail("r2"), "expire_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 	})
 	var stored string
 	if err := e.db.Get(&stored, `select token from share_tokens where gif_key = $1`, key); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.call(t, "GET", "/s/"+stored, "", nil); r.code == http.StatusOK {
+	if r := e.call(t, "GET", "/v1/s/"+stored, "", nil); r.code == http.StatusOK {
 		t.Error("the database value of share_tokens.token opens the share")
 	}
 }
@@ -299,17 +299,17 @@ func TestTC_ShareLink_ExpiredOrDeletedLinksAre404(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := e.call(t, "GET", "/s/"+raw, "", nil); r.code != http.StatusNotFound {
+	if r := e.call(t, "GET", "/v1/s/"+raw, "", nil); r.code != http.StatusNotFound {
 		t.Errorf("expired link: %s, want 404", r)
 	}
 
 	live := uuid.NewString()
 	_, _ = e.db.Exec(`insert into share_tokens(gif_key, token, email, expires_at) values ($1, $2, $3, now() + interval '1 hour')`,
 		key, tokenpkg.GetTokenHash(live), uniqueEmail("live"))
-	if r := e.call(t, "DELETE", "/gifs/me/"+key, alice.token, nil); r.code >= 300 {
+	if r := e.call(t, "DELETE", "/v1/gifs/me/"+key, alice.token, nil); r.code >= 300 {
 		t.Fatalf("delete gif: %s", r)
 	}
-	if r := e.call(t, "GET", "/s/"+live, "", nil); r.code != http.StatusNotFound {
+	if r := e.call(t, "GET", "/v1/s/"+live, "", nil); r.code != http.StatusNotFound {
 		t.Errorf("link to a deleted gif: %s, want 404", r)
 	}
 }
@@ -318,7 +318,7 @@ func TestTC_ShareLink_NonOwnerCannotCreate(t *testing.T) {
 	e := setup(t)
 	alice, mallory := e.newUser(t, "owner"), e.newUser(t, "mallory")
 	key := e.seedGif(t, alice.id, false, false)
-	r := e.call(t, "POST", "/s", mallory.token, map[string]string{
+	r := e.call(t, "POST", "/v1/s", mallory.token, map[string]string{
 		"gif_key": key, "email": uniqueEmail("x"), "expire_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 	})
 	if r.code != http.StatusForbidden {
@@ -331,7 +331,7 @@ func TestTC_UserShare_UnknownRecipientIs404(t *testing.T) {
 	e := setup(t)
 	alice := e.newUser(t, "ushare")
 	key := e.seedGif(t, alice.id, false, false)
-	r := e.call(t, "POST", "/gifs/me/"+key+"/shares", alice.token, map[string]string{
+	r := e.call(t, "POST", "/v1/gifs/me/"+key+"/shares", alice.token, map[string]string{
 		"shared_with": uniqueEmail("nobody"), "expire_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 	})
 	if r.code != http.StatusNotFound {
@@ -350,7 +350,7 @@ func TestTC_Gallery_OtherUsersPrivateGifsAreHidden(t *testing.T) {
 	pub := e.seedGif(t, alice.id, true, false)
 	priv := e.seedGif(t, alice.id, false, false)
 
-	r := e.call(t, "GET", "/gifs/user/"+alice.id, bob.token, nil)
+	r := e.call(t, "GET", "/v1/gifs/user/"+alice.id, bob.token, nil)
 	if r.code != http.StatusOK {
 		t.Fatalf("gallery: %s", r)
 	}
@@ -366,7 +366,7 @@ func TestTC_Gallery_OtherUsersPrivateGifsAreHidden(t *testing.T) {
 func TestTC_Profile_OtherUsersEmailIsHidden(t *testing.T) {
 	e := setup(t)
 	alice, bob := e.newUser(t, "pii"), e.newUser(t, "snoop")
-	r := e.call(t, "GET", "/users/"+alice.id+"/profile", bob.token, nil)
+	r := e.call(t, "GET", "/v1/users/"+alice.id+"/profile", bob.token, nil)
 	if bytes.Contains(r.body, []byte(alice.email)) {
 		t.Errorf("bob can read alice's email: %s", r)
 	}
@@ -377,10 +377,10 @@ func TestTC_Stream_CannotStreamAnotherUsersVideo(t *testing.T) {
 	e := setup(t)
 	alice, bob := e.newUser(t, "streamer"), e.newUser(t, "leech")
 	key := e.seedConvertedVideo(t, alice.id)
-	if r := e.call(t, "GET", "/uploads/"+key+"/stream", alice.token, nil); r.code != http.StatusOK {
+	if r := e.call(t, "GET", "/v1/uploads/"+key+"/stream", alice.token, nil); r.code != http.StatusOK {
 		t.Errorf("owner stream: %s", r)
 	}
-	if r := e.call(t, "GET", "/uploads/"+key+"/stream", bob.token, nil); r.code != http.StatusForbidden && r.code != http.StatusNotFound {
+	if r := e.call(t, "GET", "/v1/uploads/"+key+"/stream", bob.token, nil); r.code != http.StatusForbidden && r.code != http.StatusNotFound {
 		t.Errorf("bob streamed alice's video: %s", r)
 	}
 }
@@ -390,7 +390,7 @@ func TestTC_Convert_CannotConvertAnotherUsersVideo(t *testing.T) {
 	e := setup(t)
 	alice, bob := e.newUser(t, "victim"), e.newUser(t, "thief")
 	key := e.seedConvertedVideo(t, alice.id)
-	r := e.call(t, "POST", "/jobs", bob.token, map[string]any{"upload_key": key, "start_time": 0, "end_time": 2, "width": 320, "fps": 10})
+	r := e.call(t, "POST", "/v1/jobs", bob.token, map[string]any{"upload_key": key, "start_time": 0, "end_time": 2, "width": 320, "fps": 10})
 	if r.code != http.StatusForbidden && r.code != http.StatusNotFound {
 		t.Errorf("bob queued a conversion of alice's video: %s", r)
 	}
@@ -409,12 +409,12 @@ func TestTC_Gifs_NonOwnerCannotReadModifyOrDelete(t *testing.T) {
 		method, path string
 		body         any
 	}{
-		{"GET", "/gifs/me/" + key, nil},
-		{"GET", "/gifs/me/" + key + "/download", nil},
-		{"GET", "/gifs/me/" + key + "/thumbnail", nil},
-		{"PATCH", "/gifs/me/" + key, map[string]any{"name": "pwned"}},
-		{"DELETE", "/gifs/me/" + key, nil},
-		{"POST", "/gifs/me/recents/" + key + "/save", nil},
+		{"GET", "/v1/gifs/me/" + key, nil},
+		{"GET", "/v1/gifs/me/" + key + "/download", nil},
+		{"GET", "/v1/gifs/me/" + key + "/thumbnail", nil},
+		{"PATCH", "/v1/gifs/me/" + key, map[string]any{"name": "pwned"}},
+		{"DELETE", "/v1/gifs/me/" + key, nil},
+		{"POST", "/v1/gifs/me/recents/" + key + "/save", nil},
 	} {
 		r := e.call(t, c.method, c.path, bob.token, c.body)
 		if r.code != http.StatusForbidden && r.code != http.StatusNotFound {
@@ -442,7 +442,7 @@ func TestTC_Convert_QuotaIsEnforcedWhenJobsAreQueued(t *testing.T) {
 	}
 	accepted := 0
 	for range 3 {
-		r := e.call(t, "POST", "/jobs", alice.token, map[string]any{"upload_key": key, "start_time": 0, "end_time": 2, "width": 320, "fps": 10})
+		r := e.call(t, "POST", "/v1/jobs", alice.token, map[string]any{"upload_key": key, "start_time": 0, "end_time": 2, "width": 320, "fps": 10})
 		if r.code == http.StatusAccepted {
 			accepted++
 		}
@@ -459,20 +459,20 @@ func TestTC_Pagination_TotalAndLimit(t *testing.T) {
 	for range 25 {
 		e.seedGif(t, alice.id, false, false)
 	}
-	r := e.call(t, "GET", "/gifs/me?limit=10&page=1", alice.token, nil).json(t)
+	r := e.call(t, "GET", "/v1/gifs/me?limit=10&page=1", alice.token, nil).json(t)
 	if n := len(r["data"].([]any)); n != 10 {
 		t.Errorf("page 1 has %d items, want 10", n)
 	}
 	if total := r["total"].(float64); total != 25 {
 		t.Errorf("total = %v, want 25", total)
 	}
-	if last := e.call(t, "GET", "/gifs/me?limit=10&page=3", alice.token, nil).json(t); len(last["data"].([]any)) != 5 {
+	if last := e.call(t, "GET", "/v1/gifs/me?limit=10&page=3", alice.token, nil).json(t); len(last["data"].([]any)) != 5 {
 		t.Errorf("page 3 has %d items, want 5", len(last["data"].([]any)))
 	}
-	if empty := e.call(t, "GET", "/gifs/me?limit=10&page=99", alice.token, nil).json(t); empty["data"] == nil {
+	if empty := e.call(t, "GET", "/v1/gifs/me?limit=10&page=99", alice.token, nil).json(t); empty["data"] == nil {
 		t.Error(`page past the end returned "data": null, want []`)
 	}
-	if big := e.call(t, "GET", "/gifs/me?limit=100000", alice.token, nil).json(t); big["limit"].(float64) > 100 {
+	if big := e.call(t, "GET", "/v1/gifs/me?limit=100000", alice.token, nil).json(t); big["limit"].(float64) > 100 {
 		t.Errorf("limit echoed as %v; must be capped", big["limit"])
 	}
 }
@@ -489,11 +489,11 @@ func TestTC_Upload_PresignedUrlEnforcesTheSizeCeiling(t *testing.T) {
 	e := setup(t)
 	alice := e.newUser(t, "upload")
 
-	if r := e.call(t, "POST", "/uploads", alice.token, map[string]any{"filename": "clip.mp4", "size": 2 * maxUploadBytes}); r.code != http.StatusRequestEntityTooLarge {
+	if r := e.call(t, "POST", "/v1/uploads", alice.token, map[string]any{"filename": "clip.mp4", "size": 2 * maxUploadBytes}); r.code != http.StatusRequestEntityTooLarge {
 		t.Errorf("declared size over the limit: %s, want 413", r)
 	}
 
-	r := e.call(t, "POST", "/uploads", alice.token, map[string]any{"filename": "clip.mp4", "size": 1024})
+	r := e.call(t, "POST", "/v1/uploads", alice.token, map[string]any{"filename": "clip.mp4", "size": 1024})
 	if r.code != http.StatusCreated {
 		t.Fatalf("request upload URL: %s", r)
 	}
@@ -520,7 +520,7 @@ func TestTC_DeleteAccount_RemovesStoredObjects(t *testing.T) {
 	alice := e.newUser(t, "leaver")
 	key := e.seedGif(t, alice.id, false, true)
 
-	r := e.call(t, "DELETE", "/users/me", alice.token, map[string]string{"password": alice.password})
+	r := e.call(t, "DELETE", "/v1/users/me", alice.token, map[string]string{"password": alice.password})
 	if r.code >= 300 {
 		t.Fatalf("delete account: %s", r)
 	}
@@ -532,7 +532,7 @@ func TestTC_DeleteAccount_RemovesStoredObjects(t *testing.T) {
 	if _, err := e.minio.StatObject(context.Background(), e.cfg.Minio.StorageBucket, key, miniogo.StatObjectOptions{}); err == nil {
 		t.Errorf("object %s still in storage after the account was deleted", key)
 	}
-	if r := e.call(t, "GET", "/users/me/profile", alice.token, nil); r.code != http.StatusUnauthorized && r.code != http.StatusNotFound {
+	if r := e.call(t, "GET", "/v1/users/me/profile", alice.token, nil); r.code != http.StatusUnauthorized && r.code != http.StatusNotFound {
 		t.Errorf("deleted account's token still works: %s", r)
 	}
 }
@@ -545,7 +545,7 @@ func TestTC_DeleteAccount_RemovesStoredObjects(t *testing.T) {
 func TestTC_Friends_RequestToUnknownUserIs404(t *testing.T) {
 	e := setup(t)
 	alice := e.newUser(t, "lonely")
-	r := e.call(t, "POST", "/friends/requests", alice.token, map[string]string{"addressee_id": uuid.NewString()})
+	r := e.call(t, "POST", "/v1/friends/requests", alice.token, map[string]string{"addressee_id": uuid.NewString()})
 	if r.code != http.StatusNotFound {
 		t.Errorf("friend request to a user that does not exist: %s, want 404", r)
 	}
@@ -557,8 +557,8 @@ func TestTC_Friends_CrossedRequestsCreateOneFriendship(t *testing.T) {
 	for i := range 5 {
 		a, b := e.newUser(t, fmt.Sprintf("xa%d", i)), e.newUser(t, fmt.Sprintf("xb%d", i))
 		var wg sync.WaitGroup
-		wg.Go(func() { e.call(t, "POST", "/friends/requests", a.token, map[string]string{"addressee_id": b.id}) })
-		wg.Go(func() { e.call(t, "POST", "/friends/requests", b.token, map[string]string{"addressee_id": a.id}) })
+		wg.Go(func() { e.call(t, "POST", "/v1/friends/requests", a.token, map[string]string{"addressee_id": b.id}) })
+		wg.Go(func() { e.call(t, "POST", "/v1/friends/requests", b.token, map[string]string{"addressee_id": a.id}) })
 		wg.Wait()
 		var n int
 		_ = e.db.Get(&n, `select count(*) from friendships where (requester_id = $1 and addressee_id = $2) or (requester_id = $2 and addressee_id = $1)`, a.id, b.id)
@@ -571,21 +571,21 @@ func TestTC_Friends_CrossedRequestsCreateOneFriendship(t *testing.T) {
 func TestTC_Friends_FullLifecycle(t *testing.T) {
 	e := setup(t)
 	a, b := e.newUser(t, "fa"), e.newUser(t, "fb")
-	r := e.call(t, "POST", "/friends/requests", a.token, map[string]string{"addressee_id": b.id})
+	r := e.call(t, "POST", "/v1/friends/requests", a.token, map[string]string{"addressee_id": b.id})
 	if r.code != http.StatusCreated {
 		t.Fatalf("send: %s", r)
 	}
 	id := r.json(t)["id"].(string)
-	if r := e.call(t, "PATCH", "/friends/requests/"+id, a.token, nil); r.code < 400 {
+	if r := e.call(t, "PATCH", "/v1/friends/requests/"+id, a.token, nil); r.code < 400 {
 		t.Errorf("requester accepted their own request: %s", r)
 	}
-	if r := e.call(t, "PATCH", "/friends/requests/"+id, b.token, nil); r.code != http.StatusOK {
+	if r := e.call(t, "PATCH", "/v1/friends/requests/"+id, b.token, nil); r.code != http.StatusOK {
 		t.Fatalf("accept: %s", r)
 	}
-	if r := e.call(t, "GET", "/friends", a.token, nil); !bytes.Contains(r.body, []byte(b.id)) {
+	if r := e.call(t, "GET", "/v1/friends", a.token, nil); !bytes.Contains(r.body, []byte(b.id)) {
 		t.Errorf("b missing from a's friends: %s", r)
 	}
-	if r := e.call(t, "DELETE", "/friends/"+id, a.token, nil); r.code >= 300 {
+	if r := e.call(t, "DELETE", "/v1/friends/"+id, a.token, nil); r.code >= 300 {
 		t.Errorf("unfriend: %s", r)
 	}
 }
@@ -595,19 +595,19 @@ func TestTC_Friends_FullLifecycle(t *testing.T) {
 func TestTC_Friends_RejectAndRemoveAuthorization(t *testing.T) {
 	e := setup(t)
 	a, b, c := e.newUser(t, "ra"), e.newUser(t, "rb"), e.newUser(t, "rc")
-	r := e.call(t, "POST", "/friends/requests", a.token, map[string]string{"addressee_id": b.id})
+	r := e.call(t, "POST", "/v1/friends/requests", a.token, map[string]string{"addressee_id": b.id})
 	if r.code != http.StatusCreated {
 		t.Fatalf("send: %s", r)
 	}
 	id := r.json(t)["id"].(string)
 
-	if r := e.call(t, "DELETE", "/friends/requests/"+id, c.token, nil); r.code != http.StatusForbidden && r.code != http.StatusNotFound {
+	if r := e.call(t, "DELETE", "/v1/friends/requests/"+id, c.token, nil); r.code != http.StatusForbidden && r.code != http.StatusNotFound {
 		t.Errorf("stranger rejected someone else's request: %s", r)
 	}
-	if r := e.call(t, "DELETE", "/friends/requests/"+id, a.token, nil); r.code != http.StatusForbidden {
+	if r := e.call(t, "DELETE", "/v1/friends/requests/"+id, a.token, nil); r.code != http.StatusForbidden {
 		t.Errorf("requester 'rejected' their own request: %s, want 403", r)
 	}
-	if r := e.call(t, "DELETE", "/friends/"+uuid.NewString(), a.token, nil); r.code != http.StatusNotFound {
+	if r := e.call(t, "DELETE", "/v1/friends/"+uuid.NewString(), a.token, nil); r.code != http.StatusNotFound {
 		t.Errorf("remove of a friendship that does not exist: %s, want 404", r)
 	}
 }
@@ -619,7 +619,7 @@ func TestTC_Friends_RejectAndRemoveAuthorization(t *testing.T) {
 // EXPECTED TO FAIL: /health returns {} with 200 regardless of dependencies.
 func TestTC_Health_ReportsDependencyStatus(t *testing.T) {
 	e := setup(t)
-	m := e.call(t, "GET", "/health", "", nil).json(t)
+	m := e.call(t, "GET", "/v1/health", "", nil).json(t)
 	if m["status"] != "ok" {
 		t.Errorf("health body %v, want status=ok", m)
 	}
@@ -633,7 +633,7 @@ func TestTC_Health_ReportsDependencyStatus(t *testing.T) {
 func TestTC_Cors_AllowedAndDisallowedOrigins(t *testing.T) {
 	e := setup(t)
 	for origin, want := range map[string]string{"http://localhost:3000": "http://localhost:3000", "https://evil.example": ""} {
-		req, _ := http.NewRequest(http.MethodOptions, e.server.URL+"/jobs", nil)
+		req, _ := http.NewRequest(http.MethodOptions, e.server.URL+"/v1/jobs", nil)
 		req.Header.Set("Origin", origin)
 		res, err := e.server.Client().Do(req)
 		if err != nil {

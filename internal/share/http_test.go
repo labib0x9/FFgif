@@ -84,7 +84,7 @@ func TestCreate_UsesThePathKeyAndTheTokenSubject(t *testing.T) {
 		}).
 		Times(1)
 
-	r := req(t, http.MethodPost, "/gifs/gif-1/shares",
+	r := req(t, http.MethodPost, "/v1/gifs/gif-1/shares",
 		`{"shared_with":"friend@example.com","expire_at":"`+expiry.Format(time.RFC3339)+`",
 		  "owner_id":"attacker-supplied","gif_key":"attacker-supplied"}`, true)
 	r.SetPathValue("key", "gif-1")
@@ -114,7 +114,7 @@ func TestCreate_Preconditions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newShareHarness(t)
 			// the service must not be reached
-			r := req(t, http.MethodPost, "/gifs/"+tc.key+"/shares", tc.body, tc.withAuth)
+			r := req(t, http.MethodPost, "/v1/gifs/"+tc.key+"/shares", tc.body, tc.withAuth)
 			if tc.key != "" {
 				r.SetPathValue("key", tc.key)
 			}
@@ -157,7 +157,7 @@ func TestCreate_ValidatesTheRecipientAndExpiry(t *testing.T) {
 				}).
 				AnyTimes()
 
-			r := req(t, http.MethodPost, "/gifs/gif-1/shares", tc.body, true)
+			r := req(t, http.MethodPost, "/v1/gifs/gif-1/shares", tc.body, true)
 			r.SetPathValue("key", "gif-1")
 			rec := httptest.NewRecorder()
 			h.h.Create(rec, r)
@@ -188,7 +188,7 @@ func TestCreate_ErrorMapping(t *testing.T) {
 				Return(tc.err).
 				Times(1)
 
-			r := req(t, http.MethodPost, "/gifs/gif-1/shares",
+			r := req(t, http.MethodPost, "/v1/gifs/gif-1/shares",
 				`{"shared_with":"f@example.com","expire_at":"2030-01-01T00:00:00Z"}`, true)
 			r.SetPathValue("key", "gif-1")
 			rec := httptest.NewRecorder()
@@ -213,7 +213,7 @@ func TestDelete_ForwardsBothPathSegmentsAndTheCallerId(t *testing.T) {
 		Return(nil).
 		Times(1)
 
-	r := req(t, http.MethodDelete, "/gifs/gif-1/shares/recipient-9", "", true)
+	r := req(t, http.MethodDelete, "/v1/gifs/gif-1/shares/recipient-9", "", true)
 	r.SetPathValue("key", "gif-1")
 	r.SetPathValue("shareWithId", "recipient-9")
 
@@ -244,7 +244,7 @@ func TestDelete_ErrorMapping(t *testing.T) {
 				Return(tc.err).
 				Times(1)
 
-			r := req(t, http.MethodDelete, "/gifs/gif-1/shares/recipient-9", "", true)
+			r := req(t, http.MethodDelete, "/v1/gifs/gif-1/shares/recipient-9", "", true)
 			r.SetPathValue("key", "gif-1")
 			r.SetPathValue("shareWithId", "recipient-9")
 			rec := httptest.NewRecorder()
@@ -274,7 +274,7 @@ func TestDelete_Preconditions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newShareHarness(t)
 			// the service must not be reached
-			r := req(t, http.MethodDelete, "/gifs/x/shares/y", "", tc.withAuth)
+			r := req(t, http.MethodDelete, "/v1/gifs/x/shares/y", "", tc.withAuth)
 			if tc.key != "" {
 				r.SetPathValue("key", tc.key)
 			}
@@ -333,7 +333,7 @@ func TestGetByToken(t *testing.T) {
 			Return(share.GifTokenResponse{GifKey: "gif-1", Name: "one.gif", Url: "https://storage/one.gif"}, nil).
 			Times(1)
 
-		r := req(t, http.MethodGet, "/s/share-token", "", false)
+		r := req(t, http.MethodGet, "/v1/s/share-token", "", false)
 		r.SetPathValue("token", "share-token")
 		rec := httptest.NewRecorder()
 		h.h.GetByToken(rec, r)
@@ -350,7 +350,7 @@ func TestGetByToken(t *testing.T) {
 			Return(share.GifTokenResponse{}, sql.ErrNoRows).
 			Times(1)
 
-		r := req(t, http.MethodGet, "/s/expired", "", false)
+		r := req(t, http.MethodGet, "/v1/s/expired", "", false)
 		r.SetPathValue("token", "expired")
 		rec := httptest.NewRecorder()
 		h.h.GetByToken(rec, r)
@@ -367,7 +367,7 @@ func TestGetByToken(t *testing.T) {
 		h := newShareHarness(t)
 		// the service must not be reached
 		rec := httptest.NewRecorder()
-		h.h.GetByToken(rec, req(t, http.MethodGet, "/s/", "", false))
+		h.h.GetByToken(rec, req(t, http.MethodGet, "/v1/s/", "", false))
 
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("status = %d, want 400", rec.Code)

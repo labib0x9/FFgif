@@ -113,7 +113,7 @@ func TestUpdate_DecodedBodyReachesTheService(t *testing.T) {
 		}).
 		Times(1)
 
-	req := authed(t, http.MethodPatch, "/gifs/gif-1", map[string]any{
+	req := authed(t, http.MethodPatch, "/v1/gifs/gif-1", map[string]any{
 		"name": "new.gif", "status": "ready", "persist": true,
 	})
 	req.SetPathValue("key", "gif-1")
@@ -156,7 +156,7 @@ func TestUpdate_PartialBodyLeavesOtherFieldsNil(t *testing.T) {
 		}).
 		Times(1)
 
-	req := authed(t, http.MethodPatch, "/gifs/gif-1", `{"name":"only-name.gif"}`)
+	req := authed(t, http.MethodPatch, "/v1/gifs/gif-1", `{"name":"only-name.gif"}`)
 	req.SetPathValue("key", "gif-1")
 	req.Header.Set("If-Match", "etag")
 
@@ -188,9 +188,9 @@ func TestUpdate_RequestPreconditions(t *testing.T) {
 			// the service must never be reached for any of these
 			var req *http.Request
 			if tc.authed {
-				req = authed(t, http.MethodPatch, "/gifs/"+tc.key, tc.body)
+				req = authed(t, http.MethodPatch, "/v1/gifs/"+tc.key, tc.body)
 			} else {
-				req = anonymous(http.MethodPatch, "/gifs/"+tc.key, tc.body)
+				req = anonymous(http.MethodPatch, "/v1/gifs/"+tc.key, tc.body)
 			}
 			if tc.key != "" {
 				req.SetPathValue("key", tc.key)
@@ -229,7 +229,7 @@ func TestUpdate_ServiceErrorsMapToStatusCodes(t *testing.T) {
 				Return(nil, tc.err).
 				Times(1)
 
-			req := authed(t, http.MethodPatch, "/gifs/gif-1", `{"name":"x"}`)
+			req := authed(t, http.MethodPatch, "/v1/gifs/gif-1", `{"name":"x"}`)
 			req.SetPathValue("key", "gif-1")
 			req.Header.Set("If-Match", "etag")
 
@@ -398,7 +398,7 @@ func TestConvert_AcceptedResponseCarriesJobIdAndLocation(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202; body = %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get("Location"); got != "/jobs/job-abc/status" {
+	if got := rec.Header().Get("Location"); got != "/v1/jobs/job-abc/status" {
 		t.Errorf("Location = %q, want /jobs/job-abc/status", got)
 	}
 
@@ -442,7 +442,7 @@ func TestStatus_LocationHeaderOnlyWhenReady(t *testing.T) {
 		streamKey    string
 		wantLocation string
 	}{
-		{"ready", "ok", "user-1:clip.mp4", "/uploads/user-1:clip.mp4/stream"},
+		{"ready", "ok", "user-1:clip.mp4", "/v1/uploads/user-1:clip.mp4/stream"},
 		{"still uploading", "uploading", "", ""},
 		{"failed", "failed", "", ""},
 	}
@@ -455,7 +455,7 @@ func TestStatus_LocationHeaderOnlyWhenReady(t *testing.T) {
 				Return(tc.streamKey, tc.status, nil).
 				Times(1)
 
-			req := authed(t, http.MethodGet, "/uploads/key-1/status", nil)
+			req := authed(t, http.MethodGet, "/v1/uploads/key-1/status", nil)
 			req.SetPathValue("key", "key-1")
 			rec := httptest.NewRecorder()
 			h.h.Status(rec, req)
@@ -473,7 +473,7 @@ func TestStatus_LocationHeaderOnlyWhenReady(t *testing.T) {
 func TestStatus_RequiresKeyAndAuth(t *testing.T) {
 	t.Run("missing key", func(t *testing.T) {
 		h := newHandlerHarness(t)
-		req := authed(t, http.MethodGet, "/uploads//status", nil)
+		req := authed(t, http.MethodGet, "/v1/uploads//status", nil)
 		rec := httptest.NewRecorder()
 		h.h.Status(rec, req)
 		if rec.Code != http.StatusBadRequest {
@@ -483,7 +483,7 @@ func TestStatus_RequiresKeyAndAuth(t *testing.T) {
 
 	t.Run("unauthenticated", func(t *testing.T) {
 		h := newHandlerHarness(t)
-		req := anonymous(http.MethodGet, "/uploads/key-1/status", "")
+		req := anonymous(http.MethodGet, "/v1/uploads/key-1/status", "")
 		req.SetPathValue("key", "key-1")
 		rec := httptest.NewRecorder()
 		h.h.Status(rec, req)

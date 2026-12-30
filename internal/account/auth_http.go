@@ -42,14 +42,14 @@ func (h *AuthHandler) RegisterRoutes(
 
 	// Credential and mail-sending routes get strict per-IP and per-email
 	// limits on top of the global one.
-	mux.Handle("POST /auth/signup", manager.With(http.HandlerFunc(h.Signup), body, m.AuthLimitIP, m.AuthLimitEmail))
-	mux.Handle("GET /auth/verify", manager.With(http.HandlerFunc(h.Verify), m.AuthLimitIP))
-	mux.Handle("POST /auth/verify/resend", manager.With(http.HandlerFunc(h.ResendVerify), body, m.AuthLimitIP, m.AuthLimitEmail))
-	mux.Handle("POST /auth/login", manager.With(http.HandlerFunc(h.Login), body, m.AuthLimitIP, m.AuthLimitEmail))
-	mux.Handle("POST /auth/forgot-password", manager.With(http.HandlerFunc(h.ForgotPassword), body, m.AuthLimitIP, m.AuthLimitEmail))
-	mux.Handle("POST /auth/reset", manager.With(http.HandlerFunc(h.ResetPasswordPost), httpx.NoStore, body, m.AuthLimitIP))
-	mux.Handle("GET /auth/reset", manager.With(http.HandlerFunc(h.ResetPasswordGet), httpx.NoStore, m.AuthLimitIP))
-	mux.Handle("POST /auth/logout", manager.With(http.HandlerFunc(h.Logout), m.Auth))
+	mux.Handle("POST /v1/auth/signup", manager.With(http.HandlerFunc(h.Signup), body, m.AuthLimitIP, m.AuthLimitEmail))
+	mux.Handle("GET /v1/auth/verify", manager.With(http.HandlerFunc(h.Verify), m.AuthLimitIP))
+	mux.Handle("POST /v1/auth/verify/resend", manager.With(http.HandlerFunc(h.ResendVerify), body, m.AuthLimitIP, m.AuthLimitEmail))
+	mux.Handle("POST /v1/auth/login", manager.With(http.HandlerFunc(h.Login), body, m.AuthLimitIP, m.AuthLimitEmail))
+	mux.Handle("POST /v1/auth/forgot-password", manager.With(http.HandlerFunc(h.ForgotPassword), body, m.AuthLimitIP, m.AuthLimitEmail))
+	mux.Handle("POST /v1/auth/reset", manager.With(http.HandlerFunc(h.ResetPasswordPost), httpx.NoStore, body, m.AuthLimitIP))
+	mux.Handle("GET /v1/auth/reset", manager.With(http.HandlerFunc(h.ResetPasswordGet), httpx.NoStore, m.AuthLimitIP))
+	mux.Handle("POST /v1/auth/logout", manager.With(http.HandlerFunc(h.Logout), m.Auth))
 }
 
 type reqForgot struct {
@@ -323,7 +323,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if res != nil {
-		w.Header().Set("Location", "/users/"+res.Id.String())
+		w.Header().Set("Location", "/v1/users/"+res.Id.String())
 	}
 
 	httpx.SendJson(w, "user created", http.StatusCreated)

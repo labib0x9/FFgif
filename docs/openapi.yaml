@@ -13,7 +13,7 @@ paths:
   # ---------------------------------------------------------------------------
   # Authentication & Registration
   # ---------------------------------------------------------------------------
-  /auth/signup:
+  /v1/auth/signup:
     post:
       summary: Register a new user account
       description: Creates a user record, initializes default quotas, and queues a verification email.
@@ -59,7 +59,7 @@ paths:
             Location:
               schema:
                 type: string
-                example: /users/38b9299e-7986-4489-9cd6-f63cc47de283
+                example: /v1/users/38b9299e-7986-4489-9cd6-f63cc47de283
           content:
             application/json:
               schema:
@@ -74,7 +74,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /auth/verify:
+  /v1/auth/verify:
     get:
       summary: Verify user account email
       description: Consumes the emailed verification token and marks the account as verified.
@@ -102,7 +102,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /auth/verify/resend:
+  /v1/auth/verify/resend:
     post:
       summary: Resend account verification email
       tags:
@@ -137,7 +137,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /auth/login:
+  /v1/auth/login:
     post:
       summary: Authenticate user
       description: Issues a signed JWT upon valid credentials and verified status.
@@ -182,7 +182,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /auth/logout:
+  /v1/auth/logout:
     post:
       summary: Logout user
       description: Revokes the caller's JWT token by adding its JTI to the Redis blocklist.
@@ -201,7 +201,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /auth/forgot-password:
+  /v1/auth/forgot-password:
     post:
       summary: Request password reset email
       description: Dispatches a password reset email without disclosing account existence.
@@ -237,7 +237,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /auth/reset:
+  /v1/auth/reset:
     get:
       summary: Check password reset token validity
       tags:
@@ -312,7 +312,7 @@ paths:
   # ---------------------------------------------------------------------------
   # User Profile & Quotas
   # ---------------------------------------------------------------------------
-  /users/me/profile:
+  /v1/users/me/profile:
     get:
       summary: Get authenticated user's profile
       tags:
@@ -378,7 +378,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
-  /users/{userId}/profile:
+  /v1/users/{userId}/profile:
     get:
       summary: Get user profile by user ID
       description: Returns public profile fields for another user, or the full profile with ETag when userId is "me" or matches the authenticated user.
@@ -408,7 +408,7 @@ paths:
         '404':
           description: User not found.
 
-  /users/me/quota:
+  /v1/users/me/quota:
     get:
       summary: Get storage bytes and GIF count quota
       tags:
@@ -425,7 +425,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /users/me/change-password:
+  /v1/users/me/change-password:
     patch:
       summary: Change password for authenticated user
       tags:
@@ -467,7 +467,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
-  /users/me:
+  /v1/users/me:
     delete:
       summary: Delete user account
       tags:
@@ -508,7 +508,7 @@ paths:
   # ---------------------------------------------------------------------------
   # Friendships
   # ---------------------------------------------------------------------------
-  /friends/requests:
+  /v1/friends/requests:
     post:
       summary: Send friend request
       tags:
@@ -561,7 +561,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /friends/requests/{id}:
+  /v1/friends/requests/{id}:
     patch:
       summary: Accept friend request
       tags:
@@ -623,7 +623,7 @@ paths:
         '404':
           description: Friendship not found.
 
-  /friends:
+  /v1/friends:
     get:
       summary: List accepted friends
       tags:
@@ -642,7 +642,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /friends/{id}:
+  /v1/friends/{id}:
     delete:
       summary: Remove friend
       tags:
@@ -679,7 +679,7 @@ paths:
   # ---------------------------------------------------------------------------
   # Media Uploads & GIF Conversions
   # ---------------------------------------------------------------------------
-  /uploads:
+  /v1/uploads:
     post:
       summary: Request presigned upload URL for raw video
       tags:
@@ -710,7 +710,7 @@ paths:
             Location:
               schema:
                 type: string
-                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4
+                example: /v1/uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4
           content:
             application/json:
               schema:
@@ -733,7 +733,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
-  /uploads/{key}/status:
+  /v1/uploads/{key}/status:
     get:
       summary: Check status of raw video upload
       tags:
@@ -754,7 +754,7 @@ paths:
             Location:
               schema:
                 type: string
-                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
+                example: /v1/uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
           content:
             application/json:
               schema:
@@ -772,7 +772,7 @@ paths:
         '404':
           description: Video metadata not found.
 
-  /uploads/{key}/stream:
+  /v1/uploads/{key}/stream:
     get:
       summary: Get streaming URL for raw uploaded video
       tags:
@@ -806,7 +806,7 @@ paths:
         '403':
           description: Forbidden (not upload owner).
 
-  /uploads/last:
+  /v1/uploads/last:
     get:
       summary: Get metadata of user's most recent video upload
       tags:
@@ -820,7 +820,7 @@ paths:
             Location:
               schema:
                 type: string
-                example: /uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
+                example: /v1/uploads/38b9299e-7986-4489-9cd6-f63cc47de283%3Aabc.mp4/stream
           content:
             application/json:
               schema:
@@ -850,7 +850,7 @@ paths:
         '404':
           description: No previous upload found.
 
-  /jobs:
+  /v1/jobs:
     post:
       summary: Queue video-to-GIF conversion job
       tags:
@@ -898,7 +898,7 @@ paths:
             Location:
               schema:
                 type: string
-                example: /jobs/550e8400-e29b-41d4-a716-446655440000/status
+                example: /v1/jobs/550e8400-e29b-41d4-a716-446655440000/status
           content:
             application/json:
               schema:
@@ -928,7 +928,7 @@ paths:
                 type: integer
                 example: 5
 
-  /jobs/{jobId}/status:
+  /v1/jobs/{jobId}/status:
     get:
       summary: Poll conversion job status
       tags:
@@ -973,7 +973,7 @@ paths:
   # ---------------------------------------------------------------------------
   # GIFs Management
   # ---------------------------------------------------------------------------
-  /gifs/me:
+  /v1/gifs/me:
     get:
       summary: List authenticated user's converted GIFs
       tags:
@@ -1012,7 +1012,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /gifs/me/recents:
+  /v1/gifs/me/recents:
     get:
       summary: List authenticated user's recently converted temporary GIFs
       tags:
@@ -1031,7 +1031,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /gifs/user/{userId}:
+  /v1/gifs/user/{userId}:
     get:
       summary: List GIFs owned by a specific user (public only for other users)
       tags:
@@ -1075,7 +1075,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /gifs/me/{key}:
+  /v1/gifs/me/{key}:
     get:
       summary: Get GIF details by key
       tags:
@@ -1195,7 +1195,7 @@ paths:
         '404':
           description: GIF not found.
 
-  /gifs/me/{key}/download:
+  /v1/gifs/me/{key}/download:
     get:
       summary: Get presigned download URL for a GIF
       tags:
@@ -1229,7 +1229,7 @@ paths:
         '404':
           description: GIF not found.
 
-  /gifs/me/{key}/thumbnail:
+  /v1/gifs/me/{key}/thumbnail:
     get:
       summary: Get presigned thumbnail URL for a GIF
       description: Allowed for the owner, a recipient of a live share, or anyone when the GIF is public.
@@ -1264,7 +1264,7 @@ paths:
         '404':
           description: Thumbnail or GIF not found.
 
-  /gifs/me/{key}/media:
+  /v1/gifs/me/{key}/media:
     get:
       summary: Get a short-lived inline URL for showing a GIF
       description: |
@@ -1301,7 +1301,7 @@ paths:
         '404':
           description: GIF not found.
 
-  /gifs/me/recents/{key}/save:
+  /v1/gifs/me/recents/{key}/save:
     post:
       summary: Persist a recent temporary GIF to permanent storage
       tags:
@@ -1330,7 +1330,7 @@ paths:
   # ---------------------------------------------------------------------------
   # Sharing (Account & Public Token)
   # ---------------------------------------------------------------------------
-  /gifs/me/{key}/shares:
+  /v1/gifs/me/{key}/shares:
     post:
       summary: Share a GIF with a registered user by email
       tags:
@@ -1381,7 +1381,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
-  /gifs/me/shares:
+  /v1/gifs/me/shares:
     get:
       summary: List GIFs shared with or by the authenticated user
       tags:
@@ -1400,7 +1400,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /gifs/me/{key}/shares/{shareWithId}:
+  /v1/gifs/me/{key}/shares/{shareWithId}:
     delete:
       summary: Revoke GIF share
       tags:
@@ -1438,7 +1438,7 @@ paths:
         '404':
           description: Share or GIF not found.
 
-  /s:
+  /v1/s:
     post:
       summary: Create public tokenized share link
       description: Generates an anonymous share token and queues a notification email to the recipient.
@@ -1499,7 +1499,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
 
-  /s/{token}:
+  /v1/s/{token}:
     get:
       summary: View publicly shared GIF metadata by token
       tags:
@@ -1532,7 +1532,7 @@ paths:
         '404':
           description: Token not found or expired.
 
-  /s/{token}/download:
+  /v1/s/{token}/download:
     get:
       summary: Download publicly shared GIF by token
       tags:
@@ -1569,7 +1569,7 @@ paths:
         '404':
           description: Token not found or expired.
 
-  /s/{token}/gif:
+  /v1/s/{token}/gif:
     get:
       summary: Redirect to publicly shared GIF media
       tags:
@@ -1602,7 +1602,7 @@ paths:
         '404':
           description: Token not found or expired.
 
-  /s/{token}/thumbnail:
+  /v1/s/{token}/thumbnail:
     get:
       summary: Redirect to publicly shared GIF thumbnail
       tags:
@@ -1638,7 +1638,7 @@ paths:
   # ---------------------------------------------------------------------------
   # System
   # ---------------------------------------------------------------------------
-  /health:
+  /v1/health:
     get:
       summary: Health check endpoint
       tags:
@@ -1847,10 +1847,10 @@ components:
           type: string
         url:
           type: string
-          example: /s/550e8400-e29b-41d4-a716-446655440000/gif
+          example: /v1/s/550e8400-e29b-41d4-a716-446655440000/gif
         thumbnail_url:
           type: string
-          example: /s/550e8400-e29b-41d4-a716-446655440000/thumbnail
+          example: /v1/s/550e8400-e29b-41d4-a716-446655440000/thumbnail
         expires_at:
           type: string
           format: date-time

@@ -7,13 +7,13 @@ security headers, a JSON content type and the response time.
 
 | Folder | Covers |
 |---|---|
-| 00 Health | `/health`, unknown routes |
+| 00 Health | `/v1/health`, unknown routes |
 | 01 Auth | signup, login, verify, resend, forgot / reset password, logout guard |
 | 02 Users | profile (incl. ETag update, undone afterwards), public profile, quota, delete-account guards |
 | 03 Friends | request → accept → list → remove, request → reject, error cases |
 | 04 GIFs | listing and pagination, details, ETag rename (undone), download / thumbnail / media URLs, access control |
 | 05 Uploads & jobs | presigned upload URL, upload status, stream, conversion checks, job status |
-| 06 Sharing | share with a user → access → revoke; public `/s/{token}` links |
+| 06 Sharing | share with a user → access → revoke; public `/v1/s/{token}` links |
 | 07 Destructive (opt-in) | save a recent GIF, delete a GIF, delete an account |
 | 08 Session end | change password (and back), logout |
 

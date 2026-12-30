@@ -40,17 +40,17 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	m := h.middlewares
 	body := httpx.MaxBody(16 << 10)
 
-	mux.Handle("POST /gifs/me/{key}/shares", manager.With(http.HandlerFunc(h.Create), m.Auth, body))
-	mux.Handle("GET /gifs/me/shares", manager.With(http.HandlerFunc(h.Get), m.Auth))
-	mux.Handle("DELETE /gifs/me/{key}/shares/{shareWithId}", manager.With(http.HandlerFunc(h.Delete), m.Auth))
-	mux.Handle("POST /s", manager.With(http.HandlerFunc(h.CreateByToken), m.Auth, body, m.AuthLimitIP))
+	mux.Handle("POST /v1/gifs/me/{key}/shares", manager.With(http.HandlerFunc(h.Create), m.Auth, body))
+	mux.Handle("GET /v1/gifs/me/shares", manager.With(http.HandlerFunc(h.Get), m.Auth))
+	mux.Handle("DELETE /v1/gifs/me/{key}/shares/{shareWithId}", manager.With(http.HandlerFunc(h.Delete), m.Auth))
+	mux.Handle("POST /v1/s", manager.With(http.HandlerFunc(h.CreateByToken), m.Auth, body, m.AuthLimitIP))
 
 	// Public, addressed by the link token (122 random bits, so the global
 	// limiter is enough).
-	mux.Handle("GET /s/{token}", manager.With(http.HandlerFunc(h.GetByToken)))
-	mux.Handle("GET /s/{token}/download", manager.With(http.HandlerFunc(h.DownloadByToken)))
-	mux.Handle("GET /s/{token}/gif", manager.With(h.MediaByToken("gif")))
-	mux.Handle("GET /s/{token}/thumbnail", manager.With(h.MediaByToken("thumbnail")))
+	mux.Handle("GET /v1/s/{token}", manager.With(http.HandlerFunc(h.GetByToken)))
+	mux.Handle("GET /v1/s/{token}/download", manager.With(http.HandlerFunc(h.DownloadByToken)))
+	mux.Handle("GET /v1/s/{token}/gif", manager.With(h.MediaByToken("gif")))
+	mux.Handle("GET /v1/s/{token}/thumbnail", manager.With(h.MediaByToken("thumbnail")))
 }
 
 type reqCreate struct {
@@ -100,7 +100,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Location", "/gifs/me/"+gifId+"/shares/"+req.SharedWith)
+	w.Header().Set("Location", "/v1/gifs/me/"+gifId+"/shares/"+req.SharedWith)
 
 	httpx.SendJson(w, "shared", http.StatusCreated)
 }
@@ -156,7 +156,7 @@ func (h *Handler) CreateByToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	privateResponse(w)
-	w.Header().Set("Location", "/s/"+token)
+	w.Header().Set("Location", "/v1/s/"+token)
 
 	httpx.SendJson(w, map[string]string{
 		"token": token,
@@ -301,7 +301,7 @@ func (h *Handler) GetByToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	base := "/s/" + url.PathEscape(token)
+	base := "/v1/s/" + url.PathEscape(token)
 	out := publicShare{
 		Name:      resp.Name,
 		Url:       base + "/gif",

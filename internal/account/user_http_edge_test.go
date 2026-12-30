@@ -21,7 +21,7 @@ func TestEdge_GetProfileByID_DoesNotLeakAnotherUsersEmail(t *testing.T) {
 	other := "44444444-4444-4444-8444-444444444444"
 	h.svc.EXPECT().GetProfile(gomock.Any(), other).
 		Return(&account.ProfileResponse{Username: "victim", Fullname: "Vic Tim", Email: "victim@example.com"}, nil).AnyTimes()
-	r := request(t, http.MethodGet, "/users/"+other+"/profile", "", true)
+	r := request(t, http.MethodGet, "/v1/users/"+other+"/profile", "", true)
 	r.SetPathValue("userId", other)
 	w := httptest.NewRecorder()
 	h.h.GetProfileByID(w, r)
@@ -34,7 +34,7 @@ func TestEdge_GetProfileByID_MalformedIdIs400(t *testing.T) {
 	h := newUserHarness(t)
 	h.svc.EXPECT().GetProfile(gomock.Any(), gomock.Any()).
 		Return(nil, errors.New("pq: invalid input syntax for type uuid")).AnyTimes()
-	r := request(t, http.MethodGet, "/users/abc/profile", "", true)
+	r := request(t, http.MethodGet, "/v1/users/abc/profile", "", true)
 	r.SetPathValue("userId", "abc")
 	w := httptest.NewRecorder()
 	h.h.GetProfileByID(w, r)

@@ -61,14 +61,14 @@ func TestEdge_Upload_ErrorMapping(t *testing.T) {
 	for _, c := range cases {
 		h := newHandlerHarness(t)
 		h.svc.EXPECT().Upload(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, c.err).AnyTimes()
-		w := serve(h.h.Upload, authed(t, http.MethodPost, "/uploads", map[string]string{"filename": "a.mp4"}))
+		w := serve(h.h.Upload, authed(t, http.MethodPost, "/v1/uploads", map[string]string{"filename": "a.mp4"}))
 		wantStatus(t, w, c.want, c.err.Error())
 	}
 }
 
 func TestEdge_Upload_UnauthenticatedIs401Not500(t *testing.T) {
 	h := newHandlerHarness(t)
-	w := serve(h.h.Upload, anonymous(http.MethodPost, "/uploads", `{"filename":"a.mp4"}`))
+	w := serve(h.h.Upload, anonymous(http.MethodPost, "/v1/uploads", `{"filename":"a.mp4"}`))
 	wantStatus(t, w, http.StatusUnauthorized, "no auth context")
 }
 
@@ -77,7 +77,7 @@ func TestEdge_Upload_FilenameWithPathOrControlCharsIsRejected(t *testing.T) {
 		h := newHandlerHarness(t)
 		h.svc.EXPECT().Upload(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&media.UploadResult{Key: "k"}, nil).AnyTimes()
-		w := serve(h.h.Upload, authed(t, http.MethodPost, "/uploads", map[string]string{"filename": name}))
+		w := serve(h.h.Upload, authed(t, http.MethodPost, "/v1/uploads", map[string]string{"filename": name}))
 		if w.Code < 400 || w.Code >= 500 {
 			t.Errorf("filename %q: status %d, want 4xx", name[:min(len(name), 30)], w.Code)
 		}
@@ -105,7 +105,7 @@ func TestEdge_Convert_ErrorMapping(t *testing.T) {
 		h := newHandlerHarness(t)
 		h.svc.EXPECT().Convert(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(nil, c.err).AnyTimes()
-		w := serve(h.h.Convert, authed(t, http.MethodPost, "/jobs", edgeConvertBody()))
+		w := serve(h.h.Convert, authed(t, http.MethodPost, "/v1/jobs", edgeConvertBody()))
 		wantStatus(t, w, c.want, c.err.Error())
 	}
 }
@@ -121,7 +121,7 @@ func TestEdge_Convert_ClipDurationIsBounded(t *testing.T) {
 		}).AnyTimes()
 	body := edgeConvertBody()
 	body["end_time"] = 3600
-	w := serve(h.h.Convert, authed(t, http.MethodPost, "/jobs", body))
+	w := serve(h.h.Convert, authed(t, http.MethodPost, "/v1/jobs", body))
 	wantStatus(t, w, http.StatusUnprocessableEntity, "1 hour clip")
 	if called {
 		t.Error("an hour-long clip reached the service")
@@ -135,7 +135,7 @@ func TestEdge_Convert_RejectsKeysWithPathSeparators(t *testing.T) {
 			Return(&media.ConvertResult{Id: "j", Status: "queued"}, nil).AnyTimes()
 		body := edgeConvertBody()
 		body["upload_key"] = key
-		w := serve(h.h.Convert, authed(t, http.MethodPost, "/jobs", body))
+		w := serve(h.h.Convert, authed(t, http.MethodPost, "/v1/jobs", body))
 		wantStatus(t, w, http.StatusUnprocessableEntity, "key "+key)
 	}
 }
@@ -145,7 +145,7 @@ func TestEdge_Convert_TrailingGarbageAfterJSONIsRejected(t *testing.T) {
 	h.svc.EXPECT().Convert(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(&media.ConvertResult{Id: "j", Status: "queued"}, nil).AnyTimes()
 	body := `{"upload_key":"converted_x.mp4","start_time":0,"end_time":3,"width":320,"fps":10}{"upload_key":"other"}`
-	w := serve(h.h.Convert, authed(t, http.MethodPost, "/jobs", body))
+	w := serve(h.h.Convert, authed(t, http.MethodPost, "/v1/jobs", body))
 	wantStatus(t, w, http.StatusBadRequest, "two JSON objects in one body")
 }
 
@@ -156,14 +156,14 @@ func TestEdge_Convert_TrailingGarbageAfterJSONIsRejected(t *testing.T) {
 func TestEdge_Stream_ForbiddenIs403Not500(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().Stream(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, media.ErrGifOwnerMismatch).AnyTimes()
-	r := authed(t, http.MethodGet, "/uploads/k/stream", nil)
+	r := authed(t, http.MethodGet, "/v1/uploads/k/stream", nil)
 	r.SetPathValue("key", "k")
 	wantStatus(t, serve(h.h.Stream, r), http.StatusForbidden, "stream someone else's video")
 }
 
 func TestEdge_Stream_UnauthenticatedIs401Not500(t *testing.T) {
 	h := newHandlerHarness(t)
-	r := anonymous(http.MethodGet, "/uploads/k/stream", "")
+	r := anonymous(http.MethodGet, "/v1/uploads/k/stream", "")
 	r.SetPathValue("key", "k")
 	wantStatus(t, serve(h.h.Stream, r), http.StatusUnauthorized, "no auth context")
 }
@@ -171,7 +171,7 @@ func TestEdge_Stream_UnauthenticatedIs401Not500(t *testing.T) {
 func TestEdge_Status_ForbiddenIs403Not500(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().Status(gomock.Any(), gomock.Any(), gomock.Any()).Return("", "", media.ErrGifOwnerMismatch).AnyTimes()
-	r := authed(t, http.MethodGet, "/uploads/x/status", nil)
+	r := authed(t, http.MethodGet, "/v1/uploads/x/status", nil)
 	r.SetPathValue("key", "other-user:x.mp4")
 	wantStatus(t, serve(h.h.Status, r), http.StatusForbidden, "status of someone else's upload")
 }
@@ -187,7 +187,7 @@ func TestEdge_Save_ErrorMapping(t *testing.T) {
 	for _, c := range cases {
 		h := newHandlerHarness(t)
 		h.svc.EXPECT().Save(gomock.Any(), gomock.Any(), gomock.Any()).Return(c.err).AnyTimes()
-		r := authed(t, http.MethodPost, "/gifs/me/recents/g/save", nil)
+		r := authed(t, http.MethodPost, "/v1/gifs/me/recents/g/save", nil)
 		r.SetPathValue("key", "g")
 		wantStatus(t, serve(h.h.Save, r), c.want, c.err.Error())
 	}
@@ -196,7 +196,7 @@ func TestEdge_Save_ErrorMapping(t *testing.T) {
 func TestEdge_Save_MissingKeyIs400(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().Save(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	r := authed(t, http.MethodPost, "/gifs/me/recents//save", nil)
+	r := authed(t, http.MethodPost, "/v1/gifs/me/recents//save", nil)
 	wantStatus(t, serve(h.h.Save, r), http.StatusBadRequest, "empty key")
 }
 
@@ -204,7 +204,7 @@ func TestEdge_Save_MissingKeyIs400(t *testing.T) {
 func TestEdge_ConversionStatus_ForeignJobLooksLikeAMissingJob(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().ConversionStatus(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, media.ErrGifOwnerMismatch).AnyTimes()
-	r := authed(t, http.MethodGet, "/jobs/j/status", nil)
+	r := authed(t, http.MethodGet, "/v1/jobs/j/status", nil)
 	r.SetPathValue("jobId", "44444444-4444-4444-8444-444444444444")
 	wantStatus(t, serve(h.h.ConversionStatus, r), http.StatusNotFound, "someone else's job")
 }
@@ -212,7 +212,7 @@ func TestEdge_ConversionStatus_ForeignJobLooksLikeAMissingJob(t *testing.T) {
 func TestEdge_ConversionStatus_MalformedJobIdIs400(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().ConversionStatus(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("pq: invalid input syntax for type uuid")).AnyTimes()
-	r := authed(t, http.MethodGet, "/jobs/x/status", nil)
+	r := authed(t, http.MethodGet, "/v1/jobs/x/status", nil)
 	r.SetPathValue("jobId", "not-a-uuid")
 	wantStatus(t, serve(h.h.ConversionStatus, r), http.StatusBadRequest, "non-uuid job id")
 }
@@ -220,7 +220,7 @@ func TestEdge_ConversionStatus_MalformedJobIdIs400(t *testing.T) {
 func TestEdge_GetGifThumbnail_NoThumbnailIs404(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().GetGifThumbnail(gomock.Any(), gomock.Any(), gomock.Any()).Return("", media.ErrThumbnailNotFound).AnyTimes()
-	r := authed(t, http.MethodGet, "/gifs/me/g/thumbnail", nil)
+	r := authed(t, http.MethodGet, "/v1/gifs/me/g/thumbnail", nil)
 	r.SetPathValue("key", "g")
 	wantStatus(t, serve(h.h.GetGifThumbnail, r), http.StatusNotFound, "gif without thumbnail")
 }
@@ -237,7 +237,7 @@ func TestEdge_GetGifs_LimitIsCappedBeforeTheService(t *testing.T) {
 			gotLimit = limit
 			return &media.GifResult{}, nil
 		}).AnyTimes()
-	_ = serve(h.h.GetGifs, authed(t, http.MethodGet, "/gifs/me?limit=1000000", nil))
+	_ = serve(h.h.GetGifs, authed(t, http.MethodGet, "/v1/gifs/me?limit=1000000", nil))
 	if gotLimit > 100 {
 		t.Errorf("service asked for %d gifs in one page", gotLimit)
 	}
@@ -246,7 +246,7 @@ func TestEdge_GetGifs_LimitIsCappedBeforeTheService(t *testing.T) {
 func TestEdge_GetGifs_UnknownStatusFilterIs400(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().GetGifs(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(&media.GifResult{}, nil).AnyTimes()
-	w := serve(h.h.GetGifs, authed(t, http.MethodGet, "/gifs/me?status=%27%3B--", nil))
+	w := serve(h.h.GetGifs, authed(t, http.MethodGet, "/v1/gifs/me?status=%27%3B--", nil))
 	wantStatus(t, w, http.StatusBadRequest, "status filter that is not a known value")
 }
 
@@ -254,7 +254,7 @@ func TestEdge_GetGifsByUserID_MalformedIdIs400(t *testing.T) {
 	h := newHandlerHarness(t)
 	h.svc.EXPECT().GetGifs(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil, errors.New("pq: invalid input syntax for type uuid")).AnyTimes()
-	r := authed(t, http.MethodGet, "/gifs/user/abc", nil)
+	r := authed(t, http.MethodGet, "/v1/gifs/user/abc", nil)
 	r.SetPathValue("userId", "abc")
 	wantStatus(t, serve(h.h.GetGifsByUserID, r), http.StatusBadRequest, "non-uuid user id")
 }
@@ -271,7 +271,7 @@ func TestEdge_GetGifsByUserID_OnlyRequestsPublicGifs(t *testing.T) {
 		}).AnyTimes()
 	other := "33333333-3333-4333-8333-333333333333"
 	for _, q := range []string{"", "?status=private", "?status=all"} {
-		r := authed(t, http.MethodGet, "/gifs/user/"+other+q, nil)
+		r := authed(t, http.MethodGet, "/v1/gifs/user/"+other+q, nil)
 		r.SetPathValue("userId", other)
 		_ = serve(h.h.GetGifsByUserID, r)
 		if gotFilter != "public" {
@@ -307,20 +307,20 @@ func routed(t *testing.T) (*mediamocks.MockService, http.Handler, string) {
 func TestEdge_Routes_RecentsIsNotTreatedAsAGifKey(t *testing.T) {
 	svc, mux, tok := routed(t)
 	svc.EXPECT().GetRecents(gomock.Any(), testUserID).Return([]media.GifResponse{}, nil).Times(1)
-	r := httptest.NewRequest(http.MethodGet, "/gifs/me/recents", nil)
+	r := httptest.NewRequest(http.MethodGet, "/v1/gifs/me/recents", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, r)
-	wantStatus(t, w, http.StatusOK, "GET /gifs/me/recents")
+	wantStatus(t, w, http.StatusOK, "GET /v1/gifs/me/recents")
 }
 
 func TestEdge_Routes_EveryMediaRouteRequiresAuth(t *testing.T) {
 	_, mux, _ := routed(t)
 	for _, rt := range []struct{ method, path string }{
-		{"GET", "/gifs/me"}, {"GET", "/gifs/user/x"}, {"GET", "/gifs/me/k"}, {"GET", "/gifs/me/k/download"},
-		{"GET", "/gifs/me/k/thumbnail"}, {"PATCH", "/gifs/me/k"}, {"GET", "/gifs/me/recents"}, {"DELETE", "/gifs/me/k"},
-		{"POST", "/gifs/me/recents/k/save"}, {"GET", "/uploads/k/status"}, {"GET", "/uploads/k/stream"},
-		{"GET", "/uploads/last"}, {"POST", "/uploads"}, {"GET", "/jobs/j/status"}, {"POST", "/jobs"},
+		{"GET", "/v1/gifs/me"}, {"GET", "/v1/gifs/user/x"}, {"GET", "/v1/gifs/me/k"}, {"GET", "/v1/gifs/me/k/download"},
+		{"GET", "/v1/gifs/me/k/thumbnail"}, {"PATCH", "/v1/gifs/me/k"}, {"GET", "/v1/gifs/me/recents"}, {"DELETE", "/v1/gifs/me/k"},
+		{"POST", "/v1/gifs/me/recents/k/save"}, {"GET", "/v1/uploads/k/status"}, {"GET", "/v1/uploads/k/stream"},
+		{"GET", "/v1/uploads/last"}, {"POST", "/v1/uploads"}, {"GET", "/v1/jobs/j/status"}, {"POST", "/v1/jobs"},
 	} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(rt.method, rt.path, nil))
@@ -333,7 +333,7 @@ func TestEdge_Routes_EveryMediaRouteRequiresAuth(t *testing.T) {
 // JSON endpoints that mutate state must cap the body. Only the auth routes
 // have MaxBody1MB, so a 5 MB body is read in full here.
 func TestEdge_Routes_OversizedJSONBodyIs413(t *testing.T) {
-	for _, path := range []string{"/jobs", "/uploads"} {
+	for _, path := range []string{"/v1/jobs", "/v1/uploads"} {
 		svc, mux, tok := routed(t)
 		svc.EXPECT().Convert(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&media.ConvertResult{Id: "j", Status: "queued"}, nil).AnyTimes()

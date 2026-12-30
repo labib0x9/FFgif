@@ -12,14 +12,14 @@ func notFound(w http.ResponseWriter) {
 	httpx.SendError(w, httpx.NOT_FOUND, "not found", http.StatusNotFound)
 }
 
-// RegisterRoutes adds GET /health and a catch-all that answers any unknown
+// RegisterRoutes adds GET /v1/health and a catch-all that answers any unknown
 // path with a JSON 404. The frontend is deployed on its own; this server
 // serves only the API.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *httpx.Manager) {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 	})
-	mux.HandleFunc("GET /health", h.Health)
+	mux.HandleFunc("GET /v1/health", h.Health)
 }
 
 type healthChecker interface {
