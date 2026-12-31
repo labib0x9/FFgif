@@ -1,0 +1,184 @@
+# Only the API (8080) and MinIO's S3 endpoint (9000, which browsers upload
+# to directly) are published. Postgres, Redis, RabbitMQ and the MinIO
+# console stay on the internal network. For local development against these
+# services, add docker-compose.dev.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+# Settings shared by bootstrap, api and worker: everything from .env, with
+# the addresses pointed at the compose services.
+x-app: &app
+  env_file: .env
+  environment: &app-env
+    ADDR: 0.0.0.0
+    PG_ADDRESS: postgres
+    REDIS_ADDR: redis:6379
+    RMQ_ADDR: rabbitmq:5672
+    MINIO_ADDR: minio:9000
+  networks:
+    - backend
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ffgif-postgres
+    environment:
+      - POSTGRES_USER=${PG_SUPERUSER:?set PG_SUPERUSER in .env}
+      - POSTGRES_PASSWORD=${PG_SUPERPASSWORD:?set PG_SUPERPASSWORD in .env}
+      - POSTGRES_DB=${PG_SUPERDB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_SUPERUSER} -d ${PG_SUPERDB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: ffgif-redis
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    environment:
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: ffgif-rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RMQ_USER:?set RMQ_USER in .env}
+      - RABBITMQ_DEFAULT_PASS=${RMQ_PASS:?set RMQ_PASS in .env}
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  minio:
+    build:
+      context: .
+      dockerfile: Dockerfile.minio
+    container_name: ffgif-minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      - MINIO_NOTIFY_AMQP_ENABLE_1=on
+      - MINIO_NOTIFY_AMQP_URL_1=amqp://${RMQ_USER}:${RMQ_PASS}@rabbitmq:5672
+      - MINIO_NOTIFY_AMQP_EXCHANGE_1=${MINIO_NOTIFY_EXCHANGE}
+      - MINIO_NOTIFY_AMQP_EXCHANGE_TYPE_1=fanout
+      - MINIO_NOTIFY_AMQP_ROUTING_KEY_1=
+      - MINIO_NOTIFY_AMQP_DURABLE_1=on
+      - MINIO_NOTIFY_AMQP_AUTO_DELETED_1=off
+      - MINIO_NOTIFY_AMQP_DELIVERY_MODE_1=2
+      - MINIO_NOTIFY_AMQP_NO_WAIT_1=off
+      - MINIO_NOTIFY_AMQP_MANDATORY_1=off
+      - MINIO_NOTIFY_AMQP_INTERNAL_1=off
+      - MINIO_PERSIST_BUCKET=${MINIO_PERSIST_BUCKET}
+      - MINIO_TEMP_BUCKET=${MINIO_TEMP_BUCKET}
+      - MINIO_API_CORS_ALLOW_ORIGIN=${MINIO_API_CORS_ALLOW_ORIGIN}
+    ports:
+      - "9000:9000"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+
+  bootstrap:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.bootstrap
+    container_name: ffgif-bootstrap
+    entrypoint: ["/app/bootstrap"]
+    command: ["all"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: ffgif-api
+    entrypoint: ["/app/ffgif"]
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: ffgif-worker
+    entrypoint: ["/app/worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  rabbitmqdata:
+  miniodata:

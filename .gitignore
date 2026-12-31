@@ -1,0 +1,19 @@
+.DS_Store
+.env
+/scripts/rollback.sh
+/scripts/rename.sh
+/scripts/fix_dirty_migrations.sh
+/test
+cors.json
+api.md
+/pkg/ffmpeg/testdata/*
+.markdown-collab/
+internal/infra/.DS_Store
+pkg/.DS_Store
+# project-local Go toolchain (see .devtools/go.cmd)
+.devtools/
+reports/
+dist/*
+# Newman reports
+postman/results/
+.github
